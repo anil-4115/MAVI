@@ -1,0 +1,76 @@
+/* Reminders page (`/tools/reminders`). Uses the shared design tokens from
+   src/index.css so it adapts to every theme (light/dark) automatically. */
+
+.reminder-toolbar {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: var(--sp-3);
+  margin-bottom: var(--sp-4);
+  flex-wrap: wrap;
+}
+
+.reminder-toolbar__scope {
+  margin: 0;
+  min-width: 220px;
+}
+
+.reminder-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-3);
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.reminder-row {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-3);
+  padding: var(--sp-4);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  background: var(--surface-2);
+}
+
+.reminder-row__main {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--sp-3);
+}
+
+.reminder-row__main .row__primary {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  flex-wrap: wrap;
+  margin: 0;
+}
+
+.reminder-row__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-2);
+}
+
+.reminder-row__actions .btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+@media (max-width: 560px) {
+  .reminder-toolbar {
+    align-items: stretch;
+  }
+
+  .reminder-toolbar__scope {
+    flex: 1;
+  }
+
+  .reminder-row__main {
+    flex-direction: column;
+  }
+}

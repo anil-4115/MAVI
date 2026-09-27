@@ -11,7 +11,8 @@
     "dev": "tsx watch src/server.ts",
     "build": "tsc",
     "start": "node dist/server.js",
-    "recurring:run": "tsx scripts/run-recurring.ts"
+    "recurring:run": "tsx scripts/run-recurring.ts",
+    "scheduler:run": "tsx scripts/run-scheduler.ts"
   },
   "keywords": [],
   "author": "",

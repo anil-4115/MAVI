@@ -338,6 +338,7 @@ async function main(): Promise<void> {
     check((await del(base, `/groups/${g1Id}`)).status === 401, "P4: unauth delete -> 401");
 
     /* ------- P5: permanent delete cascades group + records + receipts ------ */
+    const g1NotifBeforeDelete = await Notification.countDocuments({ group: new Types.ObjectId(g1Id) });
     const deleted = await del(base, `/groups/${g1Id}`, tokenOwner);
     check(deleted.status === 200 && deleted.json?.data === null, "P5: owner delete -> 200 + data null");
     check((await get(base, `/groups/${g1Id}`, tokenOwner)).status === 404, "P5: detail after delete -> 404");
@@ -349,7 +350,10 @@ async function main(): Promise<void> {
     const gid = new Types.ObjectId(g1Id);
     check((await Expense.countDocuments({ group: gid })) === 0, "P5: no expense rows remain for deleted group");
     check((await Settlement.countDocuments({ group: gid })) === 0, "P5: no settlement rows remain for deleted group");
-    check((await Notification.countDocuments({ group: gid })) === 0, "P5: no notifications remain for deleted group");
+    check(
+      (await Notification.countDocuments({ group: gid })) === g1NotifBeforeDelete,
+      "P5: delivered group notifications preserved (historical records)",
+    );
 
     const afterBucket = await snapshotBucket();
     check(
@@ -481,7 +485,10 @@ async function main(): Promise<void> {
     check((await get(base, `/groups/${g3Id}`, tokenOwner)).status === 404, "R: g3 detail after delete -> 404");
     check((await Expense.countDocuments({ group: g3id })) === 0, "R: g3 expense rows removed");
     check((await Settlement.countDocuments({ group: g3id })) === 0, "R: g3 settlement rows removed");
-    check((await Notification.countDocuments({ group: g3id })) === 0, "R: g3 notifications removed");
+    check(
+      (await Notification.countDocuments({ group: g3id })) >= g3NotifCountBefore,
+      "R: g3 delivered notifications preserved (historical records)",
+    );
     check((await del(base, `/groups/${g3Id}`, tokenOwner)).status === 404, "R: g3 repeat delete -> 404 (idempotent)");
   } finally {
     await srv.close();

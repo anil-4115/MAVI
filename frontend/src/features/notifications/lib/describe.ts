@@ -26,6 +26,7 @@ export const NOTIFICATION_TYPE_LABELS: { type: NotificationType; label: string }
   { type: "group_restored", label: "Group restored" },
   { type: "expense_created", label: "Expenses" },
   { type: "settlement_recorded", label: "Settlements" },
+  { type: "reminder", label: "Reminders" },
 ];
 
 export const notificationTypeLabel = (type: NotificationType): string =>
@@ -113,6 +114,18 @@ export function describeNotification(
         detail: groupName,
       };
     }
+    case "reminder": {
+      const title = readMetadataString(metadata, "title");
+      const reminderTypeLabel = readMetadataString(metadata, "reminderTypeLabel");
+      const message = readMetadataString(metadata, "message");
+      const detail = [reminderTypeLabel, groupName, message]
+        .filter((part): part is string => Boolean(part))
+        .join(" · ");
+      return {
+        heading: title ?? "You have a reminder",
+        detail: detail || undefined,
+      };
+    }
     default:
       return { heading: "Notification" };
   }
@@ -128,8 +141,15 @@ export interface NotificationTarget {
 /**
  * Deep-link target for a notification. Built only from ids the backend returns:
  * `group` is always present, and the expense/settlement ids gate the tab hint.
+ * Reminder notifications carry their backend-constructed `metadata.link` (a
+ * personal reminder may have no real group at all — the sentinel group id is
+ * never surfaced here).
  */
 export function notificationTarget(notification: PublicNotification): NotificationTarget {
+  if (notification.type === "reminder") {
+    const link = readMetadataString(notification.metadata, "link");
+    return { path: link ?? "/tools/reminders" };
+  }
   const path = `/groups/${notification.group}`;
   if (notification.type === "expense_created") {
     return { path, tab: "expenses" };

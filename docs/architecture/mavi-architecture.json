@@ -1,0 +1,368 @@
+{
+  "schema_version": 1,
+  "diagram_type": "architecture",
+  "meta": {
+    "title": "MAVI — High-Level Architecture",
+    "locale": "en",
+    "output": "mavi-architecture.html",
+    "quality_profile": "showcase",
+    "repository": {
+      "url": "https://github.com/anil-4115/MAVI.git",
+      "revision": "62f5b72ebe5ab61a0ef244c147fe7f61097a5c12"
+    },
+    "views": [
+      {
+        "id": "primary-path",
+        "label": "Primary request path",
+        "focus": ["browser", "webapp", "apiClient", "api", "modules", "db"],
+        "note": "Follow a user request from the browser to MongoDB Atlas."
+      },
+      {
+        "id": "auth-trust",
+        "label": "Auth & email",
+        "focus": ["apiClient", "auth", "api", "email"],
+        "note": "Login, JWT verification, and transactional email."
+      },
+      {
+        "id": "background",
+        "label": "Background jobs",
+        "focus": ["jobs", "notif", "db", "modules"],
+        "note": "Railway cron runs recurring rules, then reminders."
+      }
+    ]
+  },
+  "layout": {
+    "mode": "grid",
+    "cols": 4,
+    "gapX": 80,
+    "gapY": 40,
+    "cellW": 240,
+    "cellH": 64
+  },
+  "components": [
+    {
+      "id": "browser",
+      "type": "external",
+      "label": "Browser",
+      "sublabel": "user entry point",
+      "size": [240, 64],
+      "row": 0,
+      "col": 0
+    },
+    {
+      "id": "webapp",
+      "type": "frontend",
+      "label": "React + Vite Frontend",
+      "sublabel": "groups · expenses · settlements",
+      "size": [240, 64],
+      "row": 0,
+      "col": 1,
+      "sources": [
+        { "path": "frontend/src/main.tsx" },
+        { "path": "frontend/package.json" }
+      ]
+    },
+    {
+      "id": "apiClient",
+      "type": "frontend",
+      "label": "Axios API Client",
+      "sublabel": "VITE_API_URL · Bearer token",
+      "size": [240, 64],
+      "row": 1,
+      "col": 1,
+      "sources": [
+        { "path": "frontend/src/services/api.ts", "line": 7 }
+      ]
+    },
+    {
+      "id": "reports",
+      "type": "frontend",
+      "label": "Reports & CSV/PDF Export",
+      "sublabel": "CSV / PDF rendered in browser",
+      "size": [240, 64],
+      "row": 2,
+      "col": 1,
+      "sources": [
+        { "path": "frontend/src/features/reports/utils/reportExport.ts" },
+        { "path": "backend/src/modules/reports/reports.service.ts" }
+      ]
+    },
+    {
+      "id": "auth",
+      "type": "security",
+      "label": "Auth & JWT",
+      "sublabel": "register · login · verify · reset",
+      "tag": "bcrypt · JWT",
+      "size": [240, 64],
+      "row": 0,
+      "col": 2,
+      "sources": [
+        { "path": "backend/src/middleware/authenticate.ts" },
+        { "path": "backend/src/utils/jwt.ts" },
+        { "path": "backend/src/modules/auth/auth.routes.ts" }
+      ]
+    },
+    {
+      "id": "api",
+      "type": "backend",
+      "label": "Express REST API",
+      "sublabel": "Node.js · Express 5 · TypeScript",
+      "size": [240, 64],
+      "row": 1,
+      "col": 2,
+      "sources": [
+        { "path": "backend/src/server.ts" },
+        { "path": "backend/src/app.ts" }
+      ]
+    },
+    {
+      "id": "modules",
+      "type": "backend",
+      "label": "Domain Modules",
+      "sublabel": "expenses · settlements · balances",
+      "size": [240, 64],
+      "row": 2,
+      "col": 2,
+      "sources": [
+        { "path": "backend/src/modules/expenses/expense.routes.ts" },
+        { "path": "backend/src/modules/settlements/settlement.routes.ts" },
+        { "path": "backend/src/modules/balances/balances.routes.ts" }
+      ]
+    },
+    {
+      "id": "notif",
+      "type": "backend",
+      "label": "Notifications",
+      "sublabel": "in-app feed · unread badge",
+      "size": [240, 64],
+      "row": 3,
+      "col": 2,
+      "sources": [
+        { "path": "backend/src/modules/notifications/notification.service.ts" },
+        { "path": "backend/src/modules/notifications/notification.model.ts" }
+      ]
+    },
+    {
+      "id": "jobs",
+      "type": "backend",
+      "label": "Recurring & Reminder Jobs",
+      "sublabel": "Railway cron · npm run scheduler:run",
+      "size": [240, 64],
+      "row": 4,
+      "col": 2,
+      "sources": [
+        { "path": "backend/src/modules/recurring/recurring.service.ts" }
+      ]
+    },
+    {
+      "id": "email",
+      "type": "external",
+      "label": "Brevo Email",
+      "sublabel": "verification · password reset",
+      "size": [240, 64],
+      "row": 0,
+      "col": 3,
+      "sources": [
+        { "path": "backend/src/modules/email/email.service.ts", "line": 102 },
+        { "path": "backend/src/config/env.ts", "line": 54 }
+      ]
+    },
+    {
+      "id": "db",
+      "type": "database",
+      "label": "MongoDB Atlas",
+      "sublabel": "Mongoose ODM models",
+      "size": [240, 64],
+      "row": 3,
+      "col": 3,
+      "sources": [
+        { "path": "backend/src/config/database.ts" }
+      ]
+    },
+    {
+      "id": "gridfs",
+      "type": "database",
+      "label": "GridFS Receipts",
+      "sublabel": "private receipt files",
+      "size": [240, 64],
+      "row": 4,
+      "col": 3,
+      "sources": [
+        { "path": "backend/src/modules/expenses/attachment.service.ts", "line": 23 }
+      ]
+    }
+  ],
+  "boundaries": [
+    {
+      "kind": "region",
+      "label": "Vercel — static SPA hosting",
+      "wraps": ["webapp", "apiClient", "reports"]
+    },
+    {
+      "kind": "region",
+      "label": "Railway — backend host + cron",
+      "wraps": ["auth", "api", "modules", "notif", "jobs"]
+    },
+    {
+      "kind": "region",
+      "label": "MongoDB Atlas cluster",
+      "wraps": ["db", "gridfs"]
+    }
+  ],
+  "connections": [
+    {
+      "id": "browser-to-webapp",
+      "from": "browser",
+      "to": "webapp",
+      "label": "HTTPS",
+      "variant": "emphasis",
+      "fromSide": "right",
+      "toSide": "left"
+    },
+    {
+      "id": "webapp-to-client",
+      "from": "webapp",
+      "to": "apiClient",
+      "fromSide": "bottom",
+      "toSide": "top"
+    },
+    {
+      "id": "reports-to-client",
+      "from": "reports",
+      "to": "apiClient",
+      "label": "ReportSummary",
+      "fromSide": "top",
+      "toSide": "bottom"
+    },
+    {
+      "id": "client-to-api",
+      "from": "apiClient",
+      "to": "api",
+      "label": "HTTPS /api/*",
+      "variant": "emphasis",
+      "fromSide": "right",
+      "toSide": "left",
+      "labelDy": 24
+    },
+    {
+      "id": "client-to-auth",
+      "from": "apiClient",
+      "to": "auth",
+      "label": "POST /auth",
+      "variant": "security",
+      "fromSide": "right",
+      "toSide": "left"
+    },
+    {
+      "id": "auth-jwt-verify",
+      "from": "auth",
+      "to": "api",
+      "label": "verify JWT",
+      "variant": "security",
+      "fromSide": "bottom",
+      "toSide": "top",
+      "labelDy": 24
+    },
+    {
+      "id": "auth-to-email",
+      "from": "auth",
+      "to": "email",
+      "label": "verify+reset",
+      "variant": "dashed",
+      "fromSide": "right",
+      "toSide": "left"
+    },
+    {
+      "id": "api-to-modules",
+      "from": "api",
+      "to": "modules",
+      "fromSide": "bottom",
+      "toSide": "top"
+    },
+    {
+      "id": "modules-to-notif",
+      "from": "modules",
+      "to": "notif",
+      "label": "app events",
+      "fromSide": "bottom",
+      "toSide": "top",
+      "labelDx": -24,
+      "labelDy": 24
+    },
+    {
+      "id": "jobs-to-notif",
+      "from": "jobs",
+      "to": "notif",
+      "label": "reminders",
+      "variant": "dashed",
+      "fromSide": "top",
+      "toSide": "bottom"
+    },
+    {
+      "id": "modules-to-db",
+      "from": "modules",
+      "to": "db",
+      "label": "Mongoose",
+      "variant": "emphasis",
+      "fromSide": "bottom",
+      "toSide": "top"
+    },
+    {
+      "id": "notif-to-db",
+      "from": "notif",
+      "to": "db",
+      "label": "feed records",
+      "fromSide": "right",
+      "toSide": "left"
+    },
+    {
+      "id": "jobs-to-db",
+      "from": "jobs",
+      "to": "db",
+      "label": "claim due work",
+      "fromSide": "right",
+      "toSide": "bottom"
+    },
+    {
+      "id": "db-to-gridfs",
+      "from": "db",
+      "to": "gridfs",
+      "label": "GridFS bucket",
+      "fromSide": "bottom",
+      "toSide": "top",
+      "labelAt": [1078, 470]
+    }
+  ],
+  "cards": [
+    {
+      "dot": "cyan",
+      "title": "Frontend (Vercel)",
+      "items": [
+        "React 19 + TypeScript + Vite SPA",
+        "Feature modules: dashboard, groups, expenses, settlements, balances, recurring, reminders, notifications, reports, profile",
+        "Axios attaches the Bearer token; a 401 clears the session",
+        "CSV/PDF exports rendered in the browser from API integers"
+      ]
+    },
+    {
+      "dot": "emerald",
+      "title": "Backend (Railway)",
+      "items": [
+        "Express 5 + TypeScript modules mounted under /api/*",
+        "authenticate middleware verifies the JWT on protected routers",
+        "Cron one-shot runs recurring rules, then reminder delivery",
+        "Notifications power the in-app feed and unread badge"
+      ]
+    },
+    {
+      "dot": "violet",
+      "title": "Data & externals",
+      "items": [
+        "Mongoose models persist to the MongoDB Atlas cluster",
+        "GridFS bucket stores private expense receipt attachments",
+        "Brevo sends verification and password-reset emails",
+        "Vercel serves the built static frontend dist/"
+      ]
+    }
+  ]
+}

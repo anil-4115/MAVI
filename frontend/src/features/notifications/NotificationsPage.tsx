@@ -38,6 +38,7 @@ const TYPE_ICONS: Record<NotificationType, IconName> = {
   group_restored: "home",
   expense_created: "expenses",
   settlement_recorded: "settlements",
+  reminder: "bell-off",
 };
 
 interface TypeFilterMenuProps {
@@ -349,7 +350,7 @@ export function NotificationsPage() {
                       </button>
                     )}
                     <Link className="btn btn--ghost btn--sm" to={target} onClick={() => handleOpen(notification)}>
-                      Open group
+                      {notification.type === "reminder" ? "View" : "Open group"}
                     </Link>
                   </div>
                 </li>

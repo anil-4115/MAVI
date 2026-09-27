@@ -11,6 +11,7 @@ import notificationsRouter from "../modules/notifications/notification.routes.js
 import analyticsRouter from "../modules/analytics/analytics.routes.js";
 import reportsRouter from "../modules/reports/reports.routes.js";
 import recurringRouter from "../modules/recurring/recurring.routes.js";
+import remindersRouter from "../modules/reminders/reminder.routes.js";
 
 export const buildApiRouter = (limiters: RateLimiters): Router => {
   const router = Router();
@@ -34,6 +35,7 @@ export const buildApiRouter = (limiters: RateLimiters): Router => {
   router.use("/", analyticsRouter);
   router.use("/", reportsRouter);
   router.use("/", recurringRouter);
+  router.use("/", remindersRouter);
 
   return router;
 };

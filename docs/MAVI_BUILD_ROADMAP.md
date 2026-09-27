@@ -182,6 +182,16 @@ Architecture:
 - Scheduler: Railway **cron one-shot** script `scripts/run-recurring.ts` (`npm run recurring:run`) processes all due rules, logs per-rule failures without sensitive data, and exits non-zero when any rule failed (no in-process timers/node-cron)
 - Tests: backend `npm run build` clean; `scripts/recurring-selftest.ts` **48/48** pure (date/clamp/advance/validation); `scripts/recurring-smoke.ts` **113/113** live (CRUD + authz, idempotency + ledger unique index, notification suppression + manual regression, missed-skip, removed-participant safe failure, creator-leave pause, archive block + restore resume, permanent-delete cascade, end date, personal generation); regression green (group-lifecycle 91/91, notifications 51/51, reports 81/81)
 
+#### H.11 Reminders — COMPLETE (P5)
+
+- New `reminders` module: `Reminder` (definition) + `ReminderTrigger` idempotency ledger (unique `{reminder, triggerKey}`, claimed **before** delivery so a racing scheduler/manual run can never double-notify). Four kinds — `personal` (one-time, no group), `settlement` (one-time, linked to a specific settlement), `balance` (one-time, fires only while the user still has a non-zero net position), `recurring_pre` (repeats: fires `offsetDays` before each occurrence of a recurring rule). Only `recurring_pre` is repeating; one-time kinds deactivate after firing
+- APIs (all under `authenticate`): personal `GET/POST /api/reminders/personal`, `GET/PATCH/DELETE /api/reminders/personal/:id`, `POST …/:id/pause|resume|generate-now`; group `GET/POST /api/groups/:groupId/reminders`, `GET/PATCH/DELETE …/:reminderId`, `POST …/:reminderId/pause|resume|generate-now`. Type/scope rules: personal scope = `personal|recurring_pre` (groupId rejected), group scope = `settlement|balance|recurring_pre`; `dueAt` must be future (1-min tolerance); `offsetDays` 0–60; title 1–120, message ≤400; a reminder can never change type/scope
+- Notification semantics (sentinel approved design): personal reminders have no real group but the frozen Notification schema requires one, so a reserved sentinel ObjectId (`000000000000000000000001`, matches no real group) is stored as `group`; a new `reminder` type was added to the notification enum (11 types). Metadata carries `reminderId/reminderType/reminderTypeLabel/title/message/group/link` where `link` is the backend-constructed deep link (personal → `/tools/reminders`; settlement/balance → `/groups/:id?tab=settlements|balances`; recurring_pre → `/groups/:id?tab=expenses` or `/tools/recurring`). The UI routes reminder notifications via `metadata.link` so the sentinel is never surfaced, and a real group's ActivityTab filters by its own id so sentinel rows never leak
+- Scheduler semantics; `fireOneTime` evaluates relevance BEFORE claiming: archived group → skipped without burning the slot (re-arms on restore); cancelled settlement / zero balance / inactive owner → deactivated without a notification; meaningful → claim → deliver → deactivate. `fireRecurringPre` is per-occurrence (`pre:<occurrenceDayKey>`), window = `target <= today <= occurrence` (offset 0 fires on the occurrence day); missed windows are never backfilled; deleted rule → deactivated; stays active after firing
+- Lifecycle integration: leaving/removing a member **pauses** their group reminders (personal unaffected); permanent group delete cascades reminders + trigger ledger only; delivered notifications (group-scoped, sentinel/personal, and pre-existing) are preserved as historical records; deleting a reminder keeps any already-delivered notification. Group reminders are creator-or-owner manageable (owner full control); other active members may list; outsiders get uniform 404; archived groups block writes (409) while restartable at scheduler time; a fired one-time reminder cannot be resumed (409)
+- Scheduler: unified `scripts/run-scheduler.ts` runs recurring rules **first**, then reminders (`npm run scheduler:run`; `recurring:run` kept), logs per-reminder failures without sensitive data, exits non-zero on failure (no in-process timers)
+- Tests: backend `npm run build` clean; `scripts/reminders-selftest.ts` **45/45** pure (utcMinuteKey/day keys/trigger keys/missed-window/notification content); `scripts/reminders-smoke.ts` **116/116** live (personal CRUD + notification + sentinel, validation battery, scheduler one-time + idempotency, settlement reminders incl. cancelled-at-trigger deactivation, balance + archived-skip/restore, recurring_pre per-occurrence + no-double-notify + missed-never-backfilled + deleted-rule deactivation, permissions 404/403, member-leave pause, permanent-delete cascade with sentinel history preserved); regression green (notifications-smoke 51/51, group-lifecycle 91/91, recurring-smoke 113/113, reports-smoke 81/81, notifications-selftest 40/40, recurring-selftest 48/48)
+
 ### Frontend
 
 #### Authentication — COMPLETE
@@ -308,6 +318,16 @@ Architecture:
 - Verification: frontend `npm run build` clean (186 modules) and `npx oxlint` 0 errors (only the pre-existing benign `set-state-in-effect` data-fetch warnings); backend `npm run build` clean; H.10 `recurring-selftest` 48/48 + `recurring-smoke` 113/113; regression green (group-lifecycle 91/91, notifications 51/51, reports 81/81); browser/responsive/theme manual pass still owed to the reviewer
 - Expense **quick-add** hardening shipped alongside: the global bottom-nav Add on `/expenses` now opens the personal create form (Personal section) or the selected group's create-expense form (Group section, with a group selector defaulting to the first group), and shows an info toast instead of a silent no-op when no group exists
 - Committed in the `feat: complete recurring expenses and expense quick-add` milestone
+
+#### F.11 Reminders UI — COMPLETE (P5)
+
+- The `/tools/reminders` placeholder is replaced by a real **RemindersPage** (static route registered **before** the dynamic `/tools/:tool`, with an AppLayout header title; the sidebar Reminders entry already existed)
+- API layer `features/reminders/api/remindersApi.ts`: typed `PublicReminder`/`GenerateReminderNowResult` + personal/group list/create/update/delete/pause/resume/generate-now (components never call axios directly); `hooks/useReminders.ts` branches all calls by a memoized **scope** (`personal` or one `groupId`) and keeps the local list in sync; the page reuses `useRecurringRules(scope)` so the recurring-rule select and the rule-title resolution share the existing engine
+- `RemindersPage`: "Showing" scope selector (Personal + each group, archived labelled) with read-only handling for archived groups, inline create/edit form, loading/error/empty states, success/error toasts, and `ConfirmDialog`-gated delete (message clarifies already-delivered notifications are kept); `reminders.css` uses existing design tokens and stacks cleanly on mobile
+- `ReminderForm`: type radios per scope (personal: Personal/Recurring rule; group: Settlement due/Balance check/Recurring rule), a Note field, and type-specific fields — future-aware `datetime-local` trigger for one-time kinds, `offsetDays` + recurring-rule select for `recurring_pre`, and a completed-settlements select (payer→receiver · amount · date) for settlement reminders — with validation mirroring the backend (title 1–120, message ≤400, correct/future trigger, offset 0–60, valid linked rule, settlement required for settlement reminders)
+- `ReminderRow`: title + type/status badges, secondary lines (type label · scope, schedule — due/paused/fired or the `offsetDays`-before-occurrence window with the linked rule title, next window for active `recurring_pre`, truncated note), and **Fire now (one-time, active only) / Pause / Resume / Edit / Delete** actions gated to `reminder.canManage && !archived` (a fired one-time reminder shows no resume, matching the backend 409)
+- Notifications integration: `reminder` added to `NOTIFICATION_TYPES`, `describe.ts` label/clause (heading = metadata.title, detail = type label · group · message) and `notificationTarget` routes via the backend-supplied `metadata.link` (fallback `/tools/reminders`) so the sentinel group id is never rendered; `NotificationsPage` maps `reminder` to the `bell-off` icon and its row button reads "View"
+  Verification: frontend `npm run build` clean (192 modules) and `npx oxlint` 0 errors (only the pre-existing benign `set-state-in-effect` data-fetch warnings, including the same pattern in the new files); backend `npm run build` clean; H.11 reminders-selftest 45/45 + reminders-smoke 116/116; regression green (notifications-smoke 51/51, group-lifecycle 91/91, recurring-smoke 113/113, reports-smoke 81/81); dev servers verified (backend `/api/health` 200, frontend Vite serves `/tools/reminders` 200)
 
 ### Finalization
 
@@ -537,6 +557,7 @@ notifications/
 - H.8 Notifications — DONE
 - H.9 Reports — DONE
 - H.10 Recurring Expenses — DONE
+- H.11 Reminders — DONE (P5)
 
 **Frontend:**
 
@@ -550,6 +571,7 @@ notifications/
 - F.8 Personal expenses — DONE
 - F.9 Reports + Export — DONE
 - F.10 Recurring Expenses UI — DONE
+- F.11 Reminders UI — DONE (P5)
 
 **Final:**
 
@@ -629,8 +651,31 @@ with a Personal/group-scoped page and shared split editing. Verified: backend
 (group-lifecycle 91/91, notifications 51/51, reports 81/81), frontend build 186
 modules + oxlint 0 errors. P4 is committed (including the `/expenses` quick-add fixes).
 
+**P5 H.11 + F.11 — Reminders (COMPLETE — ready for the milestone commit)**:
+a `reminders` module (`Reminder` + `ReminderTrigger` idempotency ledger,
+schedules via claim-before-delivery so racing runs can never double-notify).
+Four kinds — personal (one-time), settlement (linked to a specific settlement),
+balance (fires only while you still owe/are owed), recurring_pre (fires
+`offsetDays` before each occurrence of a recurring rule; repeats, missed windows
+never backfilled). Personal reminders store the approved sentinel group id in
+notifications (new `reminder` notification type, 11 total) and the app routes
+them via backend-built `metadata.link` deep links, so the sentinel is never
+surfaced. Creator-or-owner manage group reminders; leaving pauses them;
+permanent group delete cascades reminders + trigger ledger only and preserves
+all delivered notifications (group-scoped, personal/sentinel, and pre-existing)
+as historical records. Unified `scripts/run-scheduler.ts` runs recurring rules then reminders
+(`npm run scheduler:run`). Frontend `/tools/reminders` replaces the placeholder
+with a Personal/group-scoped page (form with type-specific fields incl.
+settlement + recurring-rule selects, rows with Fire now/Pause/Resume/Edit/
+Delete, archived read-only), and Reminders notifications are rendered in the
+notification center (bell-off icon, "View" button, deep-link routing). Verified:
+backend `tsc` clean, reminders-selftest 45/45, reminders-smoke 116/116,
+regression green (notifications-smoke 51/51, group-lifecycle 91/91,
+recurring-smoke 113/113, reports-smoke 81/81), frontend build 192 modules +
+oxlint 0 errors, dev servers spin up. P5 is ready for the milestone commit.
+
 **Next major step: T.5 — Deployment** (do not start without approval). The
-feature roadmap is complete through H.10/F.10; T.4 (Production build) is done —
+feature roadmap is complete through H.11/F.11 (P5); T.4 (Production build) is done —
 frontend API base URL is env-configurable via `VITE_API_URL`, production backend
 verified (`npm start` on `PORT`/`NODE_ENV=production`, sanitized errors, /api/health
 green), and the served production build passed the live sweep (8/8, 0 console

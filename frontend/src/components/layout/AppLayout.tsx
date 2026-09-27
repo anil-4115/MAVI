@@ -48,6 +48,7 @@ const HEADER_TITLES: Record<string, { title: string; subtitle: string }> = {
   "/notifications": { title: "Notifications", subtitle: "Activity across your groups." },
   "/profile": { title: "Profile", subtitle: "Manage your MAVI account." },
   "/tools/recurring": { title: "Recurring Expenses", subtitle: "Automate recurring bills for yourself or a group." },
+  "/tools/reminders": { title: "Reminders", subtitle: "Get nudged for bills, settlements and balances." },
 };
 
 function NavLinkItem({ item, onNavigate }: { item: NavItem; onNavigate?: () => void }) {

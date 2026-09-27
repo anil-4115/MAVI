@@ -54,8 +54,9 @@ const TYPES = [
   "group_archived",
   "group_restored",
   "settlement_recorded",
+  "reminder",
 ];
-check(NOTIFICATION_TYPES.length === TYPES.length, "catalogue: exactly 10 notification types");
+check(NOTIFICATION_TYPES.length === TYPES.length, "catalogue: exactly 11 notification types");
 for (const t of TYPES) {
   check((NOTIFICATION_TYPES as readonly string[]).includes(t), `catalogue: includes ${t}`);
 }

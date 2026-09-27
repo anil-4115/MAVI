@@ -18,6 +18,7 @@ Split group expenses and track who owes whom. MAVI is a MERN (MongoDB, Express, 
 - **Notifications** — in-app notifications for invitations, accepted/declined invites, role changes, expenses, settlements, removals, leaves, ownership transfers, and archives; unread counts, read/unread filters, mark-one/mark-all read, pagination, and an activity view.
 - **Personal expenses** — an isolated, per-user expense list independent of any group, with create/edit/soft-delete.
 - **Recurring expenses** — automate personal or group bills (daily / weekly / monthly / yearly) using any of the six splitting methods; rules generate normal expenses on schedule (idempotent, missed occurrences skipped), support pause/resume and manual "Generate now", and are managed by the rule creator or the group owner.
+- **Reminders** — personal or group reminders for one-time nudges, specific settlements, balance checks (fires only while you still owe/are owed), and recurring rules (repeats `offsetDays` before each occurrence); triggered reminders become `reminder` notifications with deep links (a unified `scheduler:run` cron processes recurring rules then reminders, with claim-before-delivery idempotency).
 - **Dashboard** — net balance hero, outstanding summary, recent activity, recent settlements, and your groups overview.
 - **Activity / history** — recent activity feed across your groups.
 
@@ -40,7 +41,7 @@ Split group expenses and track who owes whom. MAVI is a MERN (MongoDB, Express, 
 │   │   ├── middleware/      error handler, not-found, request logger
 │   │   ├── routes/          `/api` router composition
 │   │   ├── modules/         auth · users · groups · expenses · splitting · balances ·
-│   │   │                    settlements · notifications · health · common
+│   │   │                    settlements · notifications · recurring · reminders · health · common
 │   │   └── utils/           shared helpers
 │   └── scripts/             self-tests and live smoke scripts
 └── frontend/                React 19 + Vite + TypeScript

@@ -3,9 +3,9 @@ import { User } from "../auth/auth.model.js";
 import { Group, type GroupDocument } from "./group.model.js";
 import { Expense } from "../expenses/expense.model.js";
 import { Settlement } from "../settlements/settlement.model.js";
-import { Notification } from "../notifications/notification.model.js";
 import { deleteImage } from "../expenses/attachment.service.js";
 import { deleteGroupRecurringData, pauseRulesForLeavingMember } from "../recurring/recurring.service.js";
+import { deleteGroupReminderData, pauseRemindersForLeavingMember } from "../reminders/reminder.service.js";
 import { ApiError } from "../../utils/ApiError.js";
 import { DEFAULT_CURRENCY } from "../common/money.js";
 import { assertOwnerInvariant, type AddMemberInput, type CreateGroupInput, type RoleInput, type UpdateGroupInput } from "./group.validation.js";
@@ -260,9 +260,15 @@ export async function restoreGroup(groupId: string, actorId: string): Promise<Pu
 
 /**
  * Irreversibly delete an archived group and every record that references it:
- * its expenses (including their GridFS receipts), settlements, and group-scoped
- * notifications. Owner-only and archive-first: a group must be archived before
- * it can be permanently deleted, so this "undo" path never races active usage.
+ * its expenses (including their GridFS receipts), settlements, reminders,
+ * and recurring rules (with their generation ledger). Owner-only and
+ * archive-first: a group must be archived before it can be permanently
+ * deleted, so this "undo" path never races active usage.
+ *
+ * Delivered notifications (group-scoped, sentinel, or personal) are HISTORICAL
+ * records and are intentionally NEVER deleted by group deletion — see the
+ * approved P5 decision. A deleted group's notifications retain its id as a
+ * historical reference.
  *
  * The GridFS cleanup runs BEFORE the group record is removed. If any file
  * delete fails, the whole operation aborts (the group still exists) and is
@@ -291,13 +297,18 @@ export async function permanentlyDeleteGroup(groupId: string, actorId: string): 
 
   await Settlement.deleteMany({ group: groupObjectId });
   await Expense.deleteMany({ group: groupObjectId });
-  await Notification.deleteMany({ group: groupObjectId });
 
   // Recurring rules + their generation ledger are group-owned; remove them so
   // no orphaned rules survive the delete. Generated historical expenses are
   // intentionally NOT touched beyond the Expense.deleteMany above (the group
   // delete removes its own expenses, as it always has).
   await deleteGroupRecurringData(groupId);
+
+  // Reminder definitions + their trigger ledger are group-owned.
+  // Delivered notifications are HISTORICAL records and are never deleted by any
+  // module (approved P5 decision): group-scoped, sentinel (personal), and
+  // pre-existing group notifications all survive the permanent group delete.
+  await deleteGroupReminderData(groupId);
 
   for (const fileId of fileIds) {
     await deleteImage(fileId);
@@ -449,6 +460,10 @@ export async function removeMember(
   // their rules so generation does not repeatedly fail. Their rules and all
   // generated history are preserved.
   await pauseRulesForLeavingMember(groupId, targetUserId);
+
+  // Same for reminders they created: pause so they stop triggering, keep the
+  // definitions (they reappear on restore/reinvite and can be resumed).
+  await pauseRemindersForLeavingMember(groupId, targetUserId);
 
   await notify(self ? onMemberLeft(group, actorId) : onMemberRemoved(group, actorId, targetUserId));
 }
