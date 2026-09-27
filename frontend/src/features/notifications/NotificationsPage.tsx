@@ -39,6 +39,7 @@ const TYPE_ICONS: Record<NotificationType, IconName> = {
   expense_created: "expenses",
   settlement_recorded: "settlements",
   reminder: "bell-off",
+  budget_alert: "wallet",
 };
 
 interface TypeFilterMenuProps {

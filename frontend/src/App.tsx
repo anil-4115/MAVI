@@ -16,6 +16,7 @@ import { GroupsPage } from "./features/groups/GroupsPage";
 import { NotificationsPage } from "./features/notifications/NotificationsPage";
 import { UnreadNotificationsProvider } from "./features/notifications/UnreadCountProvider";
 import { BalancesPage } from "./features/balances/BalancesPage";
+import { BudgetPage } from "./features/budgets/BudgetPage";
 import { SettlementsPage } from "./features/settlements/SettlementsPage";
 import { ReportsPage } from "./features/reports/ReportsPage";
 import { ProfilePage } from "./features/profile/ProfilePage";
@@ -81,6 +82,7 @@ function AppRoutes() {
         <Route path="/notifications" element={<NotificationsPage />} />
         <Route path="/profile" element={<ProfilePage />} />
         {/* Static segment must beat the dynamic /tools/:tool placeholder. */}
+        <Route path="/tools/budget" element={<BudgetPage />} />
         <Route path="/tools/recurring" element={<RecurringPage />} />
         <Route path="/tools/reminders" element={<RemindersPage />} />
         <Route path="/tools/:tool" element={<ToolsPage />} />

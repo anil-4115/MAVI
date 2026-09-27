@@ -18,7 +18,8 @@ Split group expenses and track who owes whom. MAVI is a MERN (MongoDB, Express, 
 - **Notifications** — in-app notifications for invitations, accepted/declined invites, role changes, expenses, settlements, removals, leaves, ownership transfers, and archives; unread counts, read/unread filters, mark-one/mark-all read, pagination, and an activity view.
 - **Personal expenses** — an isolated, per-user expense list independent of any group, with create/edit/soft-delete.
 - **Recurring expenses** — automate personal or group bills (daily / weekly / monthly / yearly) using any of the six splitting methods; rules generate normal expenses on schedule (idempotent, missed occurrences skipped), support pause/resume and manual "Generate now", and are managed by the rule creator or the group owner.
-- **Reminders** — personal or group reminders for one-time nudges, specific settlements, balance checks (fires only while you still owe/are owed), and recurring rules (repeats `offsetDays` before each occurrence); triggered reminders become `reminder` notifications with deep links (a unified `scheduler:run` cron processes recurring rules then reminders, with claim-before-delivery idempotency).
+- **Reminders** — personal or group reminders for one-time nudges, specific settlements, balance checks (fires only while you still owe/are owed), and recurring rules (repeats `offsetDays` before each occurrence); triggered reminders become `reminder` notifications with deep links (a unified `scheduler:run` cron processes recurring rules, then reminders, then budget alerts, with claim-before-delivery idempotency).
+- **Budget planner** — one monthly limit per category, personal or per group; limits are the only stored data (spend, remaining, percent and status are derived on every read from your recorded expenses, classified into Food & Drinks / Travel / Shopping / Bills / Entertainment / Others). The planner flags a category at 75% (approaching), 90% (near limit) and above 100% (over budget) and can send a one-time `budget_alert` notification per level with a deep link back to the exact month; group budgets are managed by the budget creator, the group creator or the group owner, while other members can see progress.
 - **Dashboard** — net balance hero, outstanding summary, recent activity, recent settlements, and your groups overview.
 - **Activity / history** — recent activity feed across your groups.
 
@@ -41,13 +42,13 @@ Split group expenses and track who owes whom. MAVI is a MERN (MongoDB, Express, 
 │   │   ├── middleware/      error handler, not-found, request logger
 │   │   ├── routes/          `/api` router composition
 │   │   ├── modules/         auth · users · groups · expenses · splitting · balances ·
-│   │   │                    settlements · notifications · recurring · reminders · health · common
+│   │   │                    settlements · notifications · recurring · reminders · budgets · health · common
 │   │   └── utils/           shared helpers
 │   └── scripts/             self-tests and live smoke scripts
 └── frontend/                React 19 + Vite + TypeScript
     └── src/
         ├── features/        auth · users · groups · expenses · balances · settlements ·
-        │                    notifications · dashboard
+        │                    notifications · dashboard · recurring · reminders · budgets
         ├── components/      app layout, shell, shared UI components
         ├── services/        axios instance + token helpers
         └── lib/             shared frontend utilities
@@ -66,6 +67,8 @@ All endpoints live under `/api` and are JWT-protected except `/api/auth/register
 - `POST/GET /api/groups/:groupId/settlements`, `DELETE /api/settlements/:settlementId`
 - `GET /api/notifications` (+ filters/pagination), `GET /api/notifications/unread-count`, `PATCH /api/notifications/:notificationId/read`, `PATCH /api/notifications/read-all`
 - `GET /api/dashboard`
+- `POST/GET /api/budgets/personal`, `GET /api/budgets/personal/summary`, `PATCH/DELETE /api/budgets/personal/:budgetId`, `POST /api/budgets/personal/:budgetId/pause|resume`
+- `POST/GET /api/groups/:groupId/budgets`, `GET /api/groups/:groupId/budgets/summary`, `PATCH/DELETE /api/groups/:groupId/budgets/:budgetId`, `POST /api/groups/:groupId/budgets/:budgetId/pause|resume`
 - `GET /api/health` — liveness/readiness probe
 
 ## Local development

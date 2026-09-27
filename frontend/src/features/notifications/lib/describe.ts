@@ -27,6 +27,7 @@ export const NOTIFICATION_TYPE_LABELS: { type: NotificationType; label: string }
   { type: "expense_created", label: "Expenses" },
   { type: "settlement_recorded", label: "Settlements" },
   { type: "reminder", label: "Reminders" },
+  { type: "budget_alert", label: "Budget alerts" },
 ];
 
 export const notificationTypeLabel = (type: NotificationType): string =>
@@ -126,6 +127,18 @@ export function describeNotification(
         detail: detail || undefined,
       };
     }
+    case "budget_alert": {
+      /* The backend owns the wording (title/message/level) and the link. Money
+         is deliberately not re-formatted here: budget metadata carries minor
+         units without a currency, so the message is shown as delivered. */
+      const title = readMetadataString(metadata, "title");
+      const message = readMetadataString(metadata, "message");
+      const category = readMetadataString(metadata, "category");
+      return {
+        heading: title ?? (category ? `Budget alert: ${category}` : "A budget needs your attention"),
+        detail: [groupName, message].filter(Boolean).join(" · ") || undefined,
+      };
+    }
     default:
       return { heading: "Notification" };
   }
@@ -143,12 +156,13 @@ export interface NotificationTarget {
  * `group` is always present, and the expense/settlement ids gate the tab hint.
  * Reminder notifications carry their backend-constructed `metadata.link` (a
  * personal reminder may have no real group at all — the sentinel group id is
- * never surfaced here).
+ * never surfaced here). Budget alerts do the same, so a near-limit/over-budget
+ * alert opens the exact group + month that triggered it.
  */
 export function notificationTarget(notification: PublicNotification): NotificationTarget {
-  if (notification.type === "reminder") {
+  if (notification.type === "reminder" || notification.type === "budget_alert") {
     const link = readMetadataString(notification.metadata, "link");
-    return { path: link ?? "/tools/reminders" };
+    return { path: link ?? (notification.type === "reminder" ? "/tools/reminders" : "/tools/budget") };
   }
   const path = `/groups/${notification.group}`;
   if (notification.type === "expense_created") {

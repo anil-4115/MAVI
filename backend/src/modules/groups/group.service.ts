@@ -6,6 +6,7 @@ import { Settlement } from "../settlements/settlement.model.js";
 import { deleteImage } from "../expenses/attachment.service.js";
 import { deleteGroupRecurringData, pauseRulesForLeavingMember } from "../recurring/recurring.service.js";
 import { deleteGroupReminderData, pauseRemindersForLeavingMember } from "../reminders/reminder.service.js";
+import { deleteGroupBudgetData, pauseBudgetsForLeavingMember } from "../budgets/budget.service.js";
 import { ApiError } from "../../utils/ApiError.js";
 import { DEFAULT_CURRENCY } from "../common/money.js";
 import { assertOwnerInvariant, type AddMemberInput, type CreateGroupInput, type RoleInput, type UpdateGroupInput } from "./group.validation.js";
@@ -310,6 +311,10 @@ export async function permanentlyDeleteGroup(groupId: string, actorId: string): 
   // pre-existing group notifications all survive the permanent group delete.
   await deleteGroupReminderData(groupId);
 
+  // Budgets + alert-claim ledger are group-owned; delivered budget_alert
+  // notifications are historical records and survive the delete as well.
+  await deleteGroupBudgetData(groupId);
+
   for (const fileId of fileIds) {
     await deleteImage(fileId);
   }
@@ -464,6 +469,10 @@ export async function removeMember(
   // Same for reminders they created: pause so they stop triggering, keep the
   // definitions (they reappear on restore/reinvite and can be resumed).
   await pauseRemindersForLeavingMember(groupId, targetUserId);
+
+  // Same for budgets they created: pause so alerts stop, keep the definitions
+  // (they reappear on restore/reinvite and can be resumed).
+  await pauseBudgetsForLeavingMember(groupId, targetUserId);
 
   await notify(self ? onMemberLeft(group, actorId) : onMemberRemoved(group, actorId, targetUserId));
 }

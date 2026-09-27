@@ -3,11 +3,6 @@ import { EmptyState } from "../../components/ui/EmptyState";
 import { Icon, type IconName } from "../../components/ui/Icon";
 
 const TOOLS: Record<string, { title: string; icon: IconName; blurb: string }> = {
-  budget: {
-    title: "Budget Planner",
-    icon: "wallet",
-    blurb: "Set monthly budgets per category and track spending against them.",
-  },
   recurring: {
     title: "Recurring Expenses",
     icon: "clock",

@@ -12,8 +12,9 @@
  *   - P1: `DELETE /groups/:id` (permanent delete) requires the group to be archived
  *     (409 otherwise) and is owner-only (member/admin 403, unauth 401).
  *   - P1: Permanent delete removes the group, its expenses, settlements,
- *     group-scoped notifications, and every GridFS receipt — restoring the
- *     bucket baseline and leaving personal expenses/receipts untouched.
+ *     group-scoped notifications, its budgets + budget alert ledger, and every
+ *     GridFS receipt — restoring the bucket baseline and leaving personal
+ *     expenses/receipts/budgets untouched.
  *   - P1: A second permanent-delete attempt returns 404 (safe/idempotent).
  *   - P2: `PATCH /groups/:id/restore` is owner-only (member/admin 403,
  *     non-member 404, unauth 401) and requires the group to be archived (409
@@ -26,6 +27,9 @@
  *     receipt upload succeed.
  *   - P2: Full lifecycle: archive→restore→archive→restore→archive→permanent-delete
  *     works; permanent delete cascades correctly after restore.
+ *   - B: Archived groups reject budget writes (409) but keep budgets readable;
+ *     permanent delete cascades group budgets + alert ledger; leaving pauses the
+ *     member's own group budgets while personal budgets survive.
  *
  *   npx tsx scripts/group-lifecycle-smoke.ts
  */
@@ -41,6 +45,8 @@ import { Group } from "../src/modules/groups/group.model.js";
 import { Expense } from "../src/modules/expenses/expense.model.js";
 import { Settlement } from "../src/modules/settlements/settlement.model.js";
 import { Notification } from "../src/modules/notifications/notification.model.js";
+import { Budget, BudgetAlertLedger } from "../src/modules/budgets/budget.model.js";
+import { currentMonthUtc } from "../src/modules/analytics/analytics.service.js";
 import { ATTACHMENT_BUCKET_NAME } from "../src/modules/expenses/attachment.service.js";
 
 const PASSWORD = "SmokeTest123";
@@ -178,7 +184,14 @@ async function cleanUp(): Promise<void> {
     _id: Types.ObjectId;
   }[];
   const gids = groups.map((g) => g._id);
+  const budgets = await Budget.find({ $or: [{ owner: { $in: ids } }, { group: { $in: gids } }] }).select("_id");
+  const budgetIds = budgets.map((b) => b._id);
+  await BudgetAlertLedger.deleteMany({
+    $or: [{ owner: { $in: ids } }, { group: { $in: gids } }, { budget: { $in: budgetIds } }],
+  });
+  await Budget.deleteMany({ _id: { $in: budgetIds } });
   await Notification.deleteMany({ group: { $in: gids } });
+  await Notification.deleteMany({ recipient: { $in: ids } });
   await Settlement.deleteMany({ group: { $in: gids } });
   await Expense.deleteMany({ group: { $in: gids } });
   await Expense.deleteMany({ createdBy: { $in: ids } });
@@ -247,6 +260,25 @@ async function main(): Promise<void> {
     const bareExp = (((await post(base, `/groups/${g1Id}/expenses`, tokenOwner, groupExpenseBody(owner.id, [owner.id, admin.id]))).json?.data as Jsonable).expense as Jsonable).id as string;
     check(bareExp.length === 24, "SETUP: attachment-less expense created");
     check((await post(base, `/groups/${g1Id}/settlements`, tokenOwner, settlementBody(owner.id, member.id, 250))).status === 201, "SETUP: settlement recorded");
+
+    /* Group budget + alert ledger (permanent-delete cascade) and a personal
+       budget (must survive the cascade). */
+    const g1BudgetId = (((await post(base, `/groups/${g1Id}/budgets`, tokenOwner, { category: "Food & Drinks", amountMinor: 5000 })).json?.data as Jsonable).budget as Jsonable).id as string;
+    check(g1BudgetId.length === 24, "SETUP: group budget created");
+    await BudgetAlertLedger.create({
+      owner: new Types.ObjectId(owner.id),
+      scope: "group",
+      group: new Types.ObjectId(g1Id),
+      month: currentMonthUtc(),
+      category: "Food & Drinks",
+      level: "near_limit",
+      budget: new Types.ObjectId(g1BudgetId),
+    });
+    const g1BudgetsBefore = await Budget.countDocuments({ group: new Types.ObjectId(g1Id) });
+    const g1LedgerBefore = await BudgetAlertLedger.countDocuments({ group: new Types.ObjectId(g1Id) });
+    check(g1BudgetsBefore === 1 && g1LedgerBefore === 1, "SETUP: group budget + alert ledger present");
+    const memberBudgetId = (((await post(base, "/budgets/personal", tokenMember, { category: "Travel", amountMinor: 3000 })).json?.data as Jsonable).budget as Jsonable).id as string;
+    check(memberBudgetId.length === 24, "SETUP: personal budget created");
 
     /* Personal expense + receipt for the member — must SURVIVE the cascade. */
     const personalExp = (((await post(base, "/expenses/personal", tokenMember, { title: "private", amountMinor: 400, currency: CURRENCY })).json?.data as Jsonable).expense as Jsonable).id as string;
@@ -330,12 +362,30 @@ async function main(): Promise<void> {
     check((await post(base, `/groups/${g1Id}/settlements`, tokenOwner, settlementBody(owner.id, member.id, 10))).status === 409, "P3: create settlement on archived -> 409");
     check((await upload(base, `/groups/${g1Id}/expenses/${bareExp}/attachment`, tokenOwner, "late.jpg", JPEG)).status === 409, "P3: attach receipt to archived expense -> 409");
     check((await patch(base, `/groups/${g1Id}/expenses/${targetExp}`, tokenOwner, { title: "nope" })).status === 409, "P3: edit expense on archived -> 409");
+    check((await get(base, `/groups/${g1Id}/budgets`, tokenOwner)).status === 200, "P3: archived group budgets stay readable");
+    check((await post(base, `/groups/${g1Id}/budgets`, tokenOwner, { category: "Bills", amountMinor: 100 })).status === 409, "P3: create budget on archived group -> 409");
+    check((await patch(base, `/groups/${g1Id}/budgets/${g1BudgetId}`, tokenOwner, { amountMinor: 1 })).status === 409, "P3: edit budget on archived group -> 409");
+    check((await post(base, `/groups/${g1Id}/budgets/${g1BudgetId}/pause`, tokenOwner, {})).status === 409, "P3: pause budget on archived group -> 409");
 
     /* -------- P4: permanent delete gating (409 unless archived, owner) ----- */
     check((await del(base, `/groups/${g2Id}`, tokenOwner)).status === 409, "P4: delete non-archived -> 409");
     check((await del(base, `/groups/${g1Id}`, tokenMember)).status === 403, "P4: member delete archived -> 403");
     check((await del(base, `/groups/${g1Id}`, tokenAdmin)).status === 403, "P4: admin delete archived -> 403");
     check((await del(base, `/groups/${g1Id}`)).status === 401, "P4: unauth delete -> 401");
+
+    /* ------- B1: leaving pauses the leaver's own group budgets ----------- */
+    const g4 = await post(base, "/groups", tokenMember, { name: "Budget leave group", currency: CURRENCY });
+    const g4Id = ((g4.json?.data as Jsonable).group as Jsonable).id as string;
+    check(g4Id.length === 24, "B1: g4 created by the member (budget creator)");
+    check((await post(base, `/groups/${g4Id}/members`, tokenMember, { userId: admin.id })).status === 200, "B1: admin invited to g4");
+    check((await post(base, `/groups/${g4Id}/members/${admin.id}/accept`, tokenAdmin, {})).status === 200, "B1: admin accepted");
+    const g4BudgetId = (((await post(base, `/groups/${g4Id}/budgets`, tokenMember, { category: "Travel", amountMinor: 4000 })).json?.data as Jsonable).budget as Jsonable).id as string;
+    check(g4BudgetId.length === 24, "B1: leaver created a group budget");
+    check((await del(base, `/groups/${g4Id}/members/${member.id}`, tokenMember)).status === 409, "B1: owner cannot leave before transferring ownership");
+    check((await patch(base, `/groups/${g4Id}/owner`, tokenMember, { userId: admin.id })).status === 200, "B1: ownership transferred to admin");
+    check((await del(base, `/groups/${g4Id}/members/${member.id}`, tokenMember)).status === 200, "B1: former creator leaves the group");
+    check((await Budget.findById(g4BudgetId))?.active === false, "B1: leaving pauses the leaver's own group budgets");
+    check((await get(base, "/budgets/personal", tokenMember)).status === 200, "B1: personal budgets unaffected by leaving a group");
 
     /* ------- P5: permanent delete cascades group + records + receipts ------ */
     const g1NotifBeforeDelete = await Notification.countDocuments({ group: new Types.ObjectId(g1Id) });
@@ -350,6 +400,9 @@ async function main(): Promise<void> {
     const gid = new Types.ObjectId(g1Id);
     check((await Expense.countDocuments({ group: gid })) === 0, "P5: no expense rows remain for deleted group");
     check((await Settlement.countDocuments({ group: gid })) === 0, "P5: no settlement rows remain for deleted group");
+    check((await Budget.countDocuments({ group: gid })) === 0, "P5: no budget rows remain for deleted group");
+    check((await BudgetAlertLedger.countDocuments({ group: gid })) === 0, "P5: no budget alert ledger rows remain for deleted group");
+    check((await Budget.countDocuments({ _id: new Types.ObjectId(memberBudgetId) })) === 1, "P5: personal budget survives the group cascade");
     check(
       (await Notification.countDocuments({ group: gid })) === g1NotifBeforeDelete,
       "P5: delivered group notifications preserved (historical records)",

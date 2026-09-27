@@ -1,0 +1,222 @@
+/* Budget Planner (`/tools/budget`). Uses the shared design tokens from
+   src/index.css + src/styles/ui.css so it adapts to every theme automatically.
+   The status tones mirror the backend thresholds (healthy / approaching /
+   near_limit / over_budget) but only colour the rendering — the numbers and the
+   status itself always come from the API. */
+
+.budget-toolbar {
+  display: flex;
+  align-items: flex-end;
+  gap: var(--sp-3);
+  margin-bottom: var(--sp-4);
+  flex-wrap: wrap;
+}
+
+/* Icon hook used inside card titles (also referenced by the tools placeholder). */
+.card__title-icon {
+  display: inline-flex;
+  align-items: center;
+  color: var(--accent);
+  margin-right: 6px;
+}
+
+.budget-toolbar__scope {
+  margin: 0;
+  min-width: 220px;
+}
+
+.budget-month {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  margin-left: auto;
+}
+
+.budget-month__label {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+  padding: 0 var(--sp-2);
+  min-width: 168px;
+  justify-content: center;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.budget-columns {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(280px, 100%), 1fr));
+  gap: var(--sp-4);
+  margin-bottom: var(--sp-4);
+}
+
+.budget-empty-note {
+  margin: 0;
+  color: var(--muted);
+  font-size: var(--fs-sm);
+}
+
+.budget-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-3);
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.budget-row {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-2);
+  padding: var(--sp-4);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  background: var(--surface-2);
+}
+
+.budget-row__head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--sp-3);
+  flex-wrap: wrap;
+}
+
+.budget-row__head .row__primary {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  flex-wrap: wrap;
+  margin: 0;
+}
+
+.budget-row__amounts {
+  margin: 0;
+  white-space: nowrap;
+}
+
+.budget-row__amounts .money {
+  font-weight: 700;
+}
+
+.budget-row__limit {
+  color: var(--muted);
+  font-size: var(--fs-sm);
+}
+
+.budget-meter {
+  height: 8px;
+  border-radius: var(--radius-full);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  overflow: hidden;
+}
+
+.budget-meter__fill {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--accent);
+  transition: width 0.2s var(--ease);
+}
+
+.budget-meter--success .budget-meter__fill {
+  background: var(--success);
+}
+
+.budget-meter--warning .budget-meter__fill {
+  background: var(--warning);
+}
+
+.budget-meter--danger .budget-meter__fill {
+  background: var(--danger);
+}
+
+.badge--budget-success {
+  color: var(--success);
+  background: var(--success-bg);
+  border-color: var(--success-border);
+}
+
+.badge--budget-warning {
+  color: var(--warning);
+  background: var(--warning-bg);
+  border-color: var(--warning-border);
+}
+
+.badge--budget-danger {
+  color: var(--danger);
+  background: var(--danger-bg);
+  border-color: var(--danger-border);
+}
+
+.badge--muted {
+  color: var(--muted);
+  background: var(--surface);
+}
+
+.budget-row .row__secondary {
+  margin: 0;
+}
+
+.budget-row__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-2);
+}
+
+.budget-row__actions .btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.budget-allocation,
+.budget-breakdown {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-3);
+}
+
+.budget-allocation .row__primary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sp-2);
+  margin: 0;
+}
+
+.budget-allocation__bar {
+  height: 4px;
+  border-radius: var(--radius-full);
+  background: var(--surface);
+  overflow: hidden;
+}
+
+.budget-allocation__amount,
+.budget-breakdown__amount {
+  margin: 0;
+  text-align: right;
+}
+
+.budget-form__row {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(160px, 100%), 1fr));
+  gap: var(--sp-3);
+}
+
+@media (max-width: 720px) {
+  .budget-month {
+    margin-left: 0;
+  }
+
+  .budget-row__head {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+}

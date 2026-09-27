@@ -110,7 +110,7 @@ export function orderedCategories(): SpendingCategory[] {
 
 /* ------------------------------ service ------------------------------ */
 
-interface MonthlyAgg {
+export interface MonthlyAgg {
   _id: { month: string; category: SpendingCategory };
   amountMinor: number;
 }
@@ -227,7 +227,7 @@ export async function getSpendingAnalytics(
 }
 
 /** Derive month + category per personal expense (JS-side category mapping). */
-async function aggregateByMonthCategory(filter: Record<string, unknown>): Promise<MonthlyAgg[]> {
+export async function aggregateByMonthCategory(filter: Record<string, unknown>): Promise<MonthlyAgg[]> {
   const expenses = await Expense.find(filter).select("title amountMinor expenseDate").lean();
   const result = new Map<string, { amountMinor: number }>();
   for (const expense of expenses) {
@@ -243,7 +243,7 @@ async function aggregateByMonthCategory(filter: Record<string, unknown>): Promis
 }
 
 /** Derive month + category for the actor's share of group expenses. */
-async function aggregateGroupShareByMonthCategory(
+export async function aggregateGroupShareByMonthCategory(
   actorId: string,
   filter: Record<string, unknown>
 ): Promise<MonthlyAgg[]> {

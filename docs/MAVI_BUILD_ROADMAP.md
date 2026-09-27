@@ -192,6 +192,19 @@ Architecture:
 - Scheduler: unified `scripts/run-scheduler.ts` runs recurring rules **first**, then reminders (`npm run scheduler:run`; `recurring:run` kept), logs per-reminder failures without sensitive data, exits non-zero on failure (no in-process timers)
 - Tests: backend `npm run build` clean; `scripts/reminders-selftest.ts` **45/45** pure (utcMinuteKey/day keys/trigger keys/missed-window/notification content); `scripts/reminders-smoke.ts` **116/116** live (personal CRUD + notification + sentinel, validation battery, scheduler one-time + idempotency, settlement reminders incl. cancelled-at-trigger deactivation, balance + archived-skip/restore, recurring_pre per-occurrence + no-double-notify + missed-never-backfilled + deleted-rule deactivation, permissions 404/403, member-leave pause, permanent-delete cascade with sentinel history preserved); regression green (notifications-smoke 51/51, group-lifecycle 91/91, recurring-smoke 113/113, reports-smoke 81/81, notifications-selftest 40/40, recurring-selftest 48/48)
 
+#### H.12 Budget Planner — COMPLETE (P5)
+
+- New `budgets` module: `Budget` (one row per owner + scope + month + category, storing **only** the limit `amountMinor` and the `active` flag — no spend, remaining, percent or status is ever persisted) + `BudgetAlertLedger` idempotency ledger (unique `{budget, monthKey, level}`). Duplicate (owner, scope, month, category) is a **409**, so one limit per category per month is structural rather than a convention
+- Spend comes from the existing analytics classifier against the recorded `Expense` documents — **no `Expense.category` field was added** and no second financial-calculation path exists. Reuses the existing month-category aggregations (`aggregateByMonthCategory`, `aggregateGroupShareByMonthCategory`); a group budget compares the limit with the **budget owner's own share**, never the viewer's, so a member sees their budget's true progress and `canManage:false`
+- Pure logic (`budget.logic.ts`, no Express/Mongo/HTTP): UTC month keys/bounds, `budgetStatus` (healthy `<75%`, approaching `>=75%`, near_limit `>=90% && <=100%`, over_budget strictly `>100%`, all via integer `spent*100 >= limit*threshold`), `percentUsedOf`, `alertLevel` (null at zero spend), `levelsUpTo`, `usagePercentOf` (null when nothing is budgeted), `percentAllocatedOf`, `budgetLink`, `buildBudgetAlertContent`
+- APIs (all under `authenticate`): personal `GET/POST /api/budgets/personal`, `GET /api/budgets/personal/summary`, `GET/PATCH/DELETE /api/budgets/personal/:budgetId`, `POST …/:budgetId/pause|resume`; group `GET/POST /api/groups/:groupId/budgets`, `GET …/summary`, `GET/PATCH/DELETE …/:budgetId`, `POST …/:budgetId/pause|resume` (summary declared before `:budgetId`). 204 on delete
+- Authorization: group budget **creation** is group-creator-or-role-owner; management (update/pause/resume/delete) is creator, budget owner, group creator or group owner; other **active members read with `canManage:false`**; non-members and invited users get a uniform **404**, as do other users' personal budgets; archived groups remain readable but every write is **409**. Update can move a budget's month/category and the alert ledger travels with it, so raising or lowering a limit cannot re-arm already-spent alert slots
+- Summary response: overview (budgeted / spent / remaining / usage% / budgetCount over the **budgeted** categories only, so the number is always "used against your limits"), per-budget progress (spent, remaining, percent, status), a **breakdown of all classified spend including unbudgeted categories**, and allocation shares per budgeted category
+- Notification semantics: new `budget_alert` type (**12** total). The engine scans current-month **active** budgets, claims `near_limit` and then `over_budget` in the ledger **before** delivering, and emits only the highest newly claimed level, so a racing or double scheduler run can never double-notify. Personal alerts reuse the approved sentinel group id `000000000000000000000001`; metadata carries `budgetId/scope/month/category/spentMinor/limitMinor/percentUsed/level/title/message/link` (plus `groupId/groupName` for group scope) and `link` is the backend-built `/tools/budget?scope=…&month=…[&groupId=…]`. An **archived group is skipped without burning the claim** (re-arms on restore); zero spend never alerts, so a fresh budget is silent
+- Lifecycle integration: leaving/removing a member **pauses** their group budgets (personal budgets untouched); permanent group delete cascades budgets + alert ledger only and **preserves every delivered notification** as history; deleting or pausing a budget never deletes already-sent alerts
+- Scheduler: `scripts/run-scheduler.ts` gains a third stage (recurring rules → reminders → budget alerts) inside the same Railway cron one-shot (`npm run scheduler:run`); failures are logged per budget without sensitive data and exit non-zero
+- Tests: backend `npm run build` clean; `scripts/budget-selftest.ts` **199/199** (pure thresholds/percent/levels/links/content + model/service coverage: CRUD, uniqueness 409, personal 404/409 validation, group authz 404/403 + creator-or-owner rules, archived read/write 409, pause/resume, personal + group summaries incl. owner-share progress and paused budgets still counted, breakdown merging across budget owners, lifecycle pause/cascade, alert idempotency, archived-skip-without-burning); `scripts/budget-smoke.ts` **122/122** live and self-cleaning (HTTP CRUD, validation battery, authz 404/403, archived group reads + 409 writes, summary/owner-share progress, pause/resume, delete 204, alert → `budget_alert` in the notification feed with a resolvable link); regression: `group-lifecycle-smoke.ts` extended to **110/110** (budget cascade on permanent delete, archived budget writes, personal budget preserved when a member leaves, leaving member's budget paused), `notifications-selftest.ts` **41/41** (12 types), and **all 27 backend scripts green**
+
 ### Frontend
 
 #### Authentication — COMPLETE
@@ -328,6 +341,16 @@ Architecture:
 - `ReminderRow`: title + type/status badges, secondary lines (type label · scope, schedule — due/paused/fired or the `offsetDays`-before-occurrence window with the linked rule title, next window for active `recurring_pre`, truncated note), and **Fire now (one-time, active only) / Pause / Resume / Edit / Delete** actions gated to `reminder.canManage && !archived` (a fired one-time reminder shows no resume, matching the backend 409)
 - Notifications integration: `reminder` added to `NOTIFICATION_TYPES`, `describe.ts` label/clause (heading = metadata.title, detail = type label · group · message) and `notificationTarget` routes via the backend-supplied `metadata.link` (fallback `/tools/reminders`) so the sentinel group id is never rendered; `NotificationsPage` maps `reminder` to the `bell-off` icon and its row button reads "View"
   Verification: frontend `npm run build` clean (192 modules) and `npx oxlint` 0 errors (only the pre-existing benign `set-state-in-effect` data-fetch warnings, including the same pattern in the new files); backend `npm run build` clean; H.11 reminders-selftest 45/45 + reminders-smoke 116/116; regression green (notifications-smoke 51/51, group-lifecycle 91/91, recurring-smoke 113/113, reports-smoke 81/81); dev servers verified (backend `/api/health` 200, frontend Vite serves `/tools/reminders` 200)
+
+#### F.12 Budget Planner UI — COMPLETE (P5)
+
+- The `/tools/budget` placeholder is replaced by a real **BudgetPage** (static route registered **before** the dynamic `/tools/:tool`, with an AppLayout header title; the sidebar Budget Planner entry already existed) and the now-obsolete budget entry was removed from the `ToolsPage` placeholder map
+- API layer `features/budgets/api/budgetsApi.ts` mirrors the backend contract (typed `PublicBudget`/`BudgetProgress`/`BudgetSummary`/overview/breakdown/allocation, plus status labels and badge tones) and `hooks/useBudgets.ts` branches by a memoized **scope** (`personal` or one `groupId`). Every mutation refetches the summary, so spend, remaining, percent and status stay **server-derived** — the client never recomputes a threshold or a total (only `formatMoney` display math). The unused list endpoints exist for parity; the screen reads the summary, which already embeds progress
+- `BudgetPage`: "Showing" scope selector (Personal + each group, archived labelled) and month navigation (previous / next / "This month"), both mirrored into the URL (`?scope=group&groupId=…&month=YYYY-MM`) so a budget alert deep link lands on the exact month and group and a shared link reproduces the view; summary cards (Budgeted, Spent, Remaining/Over by, Used — shown as "—" when nothing is budgeted rather than a fabricated 0%), the two backend-derived columns (**Allocation** and **Where it went**, the latter including unbudgeted categories), and the budget rows
+- `BudgetRow`: category + status badge + paused badge, an accessible `progressbar` meter (width clamped for display only), the backend's percent/remaining text ("₹X over the limit" when negative), and **Pause / Resume / Edit / Delete** gated to `budget.canManage && !archived` — the backend stays authoritative, and a plain group member simply gets no controls plus an explanatory note
+- Create/edit uses a new shared `components/ui/Modal.tsx` (focus moves into the dialog, Escape and backdrop click dismiss, focus returns to the trigger); destructive delete keeps `ConfirmDialog`, whose message clarifies that already-sent alerts are kept. `budgets.css` uses existing design tokens so light/dark/blue/system themes all work, the meter/badge tones mirror the four backend statuses, and the toolbar/rows/columns stack on small screens
+- Notifications: `budget_alert` added to `NOTIFICATION_TYPES` (12), `describe.ts` gains its label, heading/detail and `notificationTarget` routing through the backend-supplied `metadata.link` (fallback `/tools/budget`) so the sentinel group id is never rendered, and `NotificationsPage` maps the type to the `wallet` icon. Budget money is deliberately **not** re-formatted client-side (the metadata carries minor units without a currency), so the backend's own wording is shown as delivered
+- Verification: frontend `npm run build` clean (201 modules) and `npm run lint` (oxlint) 0 errors — only the app-wide benign `set-state-in-effect` data-fetch warnings, two of them in the new files using the same pattern as `useReminders`/`RemindersPage`; backend `npm run build` clean; **all 27 backend scripts green** (budget-selftest 199/199, budget-smoke 122/122, group-lifecycle 110/110, notifications-selftest 41/41). The manual browser/responsive/theme pass was completed by the reviewer and passed.
 
 ### Finalization
 
@@ -558,6 +581,7 @@ notifications/
 - H.9 Reports — DONE
 - H.10 Recurring Expenses — DONE
 - H.11 Reminders — DONE (P5)
+- H.12 Budget Planner — DONE (P5)
 
 **Frontend:**
 
@@ -572,6 +596,7 @@ notifications/
 - F.9 Reports + Export — DONE
 - F.10 Recurring Expenses UI — DONE
 - F.11 Reminders UI — DONE (P5)
+- F.12 Budget Planner UI — DONE (P5)
 
 **Final:**
 
@@ -674,8 +699,37 @@ regression green (notifications-smoke 51/51, group-lifecycle 91/91,
 recurring-smoke 113/113, reports-smoke 81/81), frontend build 192 modules +
 oxlint 0 errors, dev servers spin up. P5 is ready for the milestone commit.
 
+**P5 H.12 + F.12 — Budget Planner (COMPLETE — ready for the milestone commit)**:
+a `budgets` module where a `Budget` row stores **only** the limit and its active
+flag (no spend/percent/status is ever persisted) and the `BudgetAlertLedger`
+enforces one limit per owner+scope+month+category. Spend is classified by the
+existing analytics classifier (no `Expense.category` added) and a group budget
+compares against the **budget owner's own share**, never the viewer's. Pure
+integer threshold logic (healthy <75%, approaching >=75%, near_limit >=90% <=100%,
+over_budget >100%) is the single source of truth, exposed through full personal
+and group CRUD + summary APIs; group budgets are creator-or-owner manageable,
+other active members read with `canManage:false`, non-members get a uniform 404,
+and archived groups stay readable with 409 on writes. New `budget_alert`
+notification type (12 total) claims `near_limit` then `over_budget` in the ledger
+**before** delivering and emits only the highest newly claimed level, so a
+racing scheduler can never double-notify; personal alerts reuse the approved
+sentinel group id and every alert carries a backend-built
+`/tools/budget?scope=…&month=…[&groupId=…]` link. Archived groups are skipped
+without burning the claim, leaving a member pauses their group budgets, and a
+permanent group delete cascades budgets + ledger while preserving every delivered
+notification. The unified `scripts/run-scheduler.ts` now runs recurring rules →
+reminders → budget alerts. Frontend `/tools/budget` replaces the placeholder with a
+scope/month page (URL-synced so alert links land exactly, summary cards, Allocation
++ "Where it went", status-metered rows, shared `Modal` for create/edit,
+`ConfirmDialog` for delete, archived/member read-only notes) and budget alerts render
+in the notification center (wallet icon, deep-link routing). Verified: backend
+`tsc` clean and **all 27 backend scripts green** (budget-selftest 199/199,
+budget-smoke 122/122, group-lifecycle 110/110, notifications-selftest 41/41),
+frontend build 201 modules + oxlint 0 errors. The manual browser/responsive/theme
+pass was completed by the reviewer and passed.
+
 **Next major step: T.5 — Deployment** (do not start without approval). The
-feature roadmap is complete through H.11/F.11 (P5); T.4 (Production build) is done —
+feature roadmap is complete through H.12/F.12 (P5); T.4 (Production build) is done —
 frontend API base URL is env-configurable via `VITE_API_URL`, production backend
 verified (`npm start` on `PORT`/`NODE_ENV=production`, sanitized errors, /api/health
 green), and the served production build passed the live sweep (8/8, 0 console
