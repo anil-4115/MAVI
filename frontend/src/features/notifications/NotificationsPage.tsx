@@ -37,6 +37,7 @@ const TYPE_ICONS: Record<NotificationType, IconName> = {
   group_archived: "bell-off",
   group_restored: "home",
   expense_created: "expenses",
+  expense_comment: "comment",
   settlement_recorded: "settlements",
   reminder: "bell-off",
   budget_alert: "wallet",

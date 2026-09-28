@@ -25,6 +25,7 @@ export const NOTIFICATION_TYPE_LABELS: { type: NotificationType; label: string }
   { type: "group_archived", label: "Group archived" },
   { type: "group_restored", label: "Group restored" },
   { type: "expense_created", label: "Expenses" },
+  { type: "expense_comment", label: "Comments" },
   { type: "settlement_recorded", label: "Settlements" },
   { type: "reminder", label: "Reminders" },
   { type: "budget_alert", label: "Budget alerts" },
@@ -88,6 +89,15 @@ export function describeNotification(
           .join(" · "),
       };
     }
+    case "expense_comment": {
+      /* The comment body is deliberately never sent in metadata, so the line is
+         built from the expense title and group name only. */
+      const title = readMetadataString(metadata, "expenseTitle");
+      return {
+        heading: title ? `New comment on ${title}` : "New comment on an expense",
+        detail: groupName,
+      };
+    }
     case "settlement_recorded": {
       const amountMinor = readMetadataMoney(metadata, "amountMinor");
       const currency = readMetadataString(metadata, "currency") ?? "INR";
@@ -149,6 +159,12 @@ export interface NotificationTarget {
   path: string;
   /** Optional group tab to deep-link into (id is validated by the page). */
   tab?: "expenses" | "settlements";
+  /**
+   * Backend-provided comment/expense focus. The group page validates this id
+   * against its own loaded expenses before using it, so a stale link can never
+   * fabricate an expense.
+   */
+  comment?: string;
 }
 
 /**
@@ -157,7 +173,10 @@ export interface NotificationTarget {
  * Reminder notifications carry their backend-constructed `metadata.link` (a
  * personal reminder may have no real group at all — the sentinel group id is
  * never surfaced here). Budget alerts do the same, so a near-limit/over-budget
- * alert opens the exact group + month that triggered it.
+ * alert opens the exact group + month that triggered it. Expense comments open
+ * the expenses tab and carry the backend's `metadata.expenseId` as the focus
+ * target, so the exact commented expense is expanded (the group page verifies
+ * the id against its own loaded list first).
  */
 export function notificationTarget(notification: PublicNotification): NotificationTarget {
   if (notification.type === "reminder" || notification.type === "budget_alert") {
@@ -168,6 +187,9 @@ export function notificationTarget(notification: PublicNotification): Notificati
   if (notification.type === "expense_created") {
     return { path, tab: "expenses" };
   }
+  if (notification.type === "expense_comment") {
+    return { path, tab: "expenses", comment: readMetadataString(notification.metadata, "expenseId") };
+  }
   if (notification.type === "settlement_recorded") {
     return { path, tab: "settlements" };
   }
@@ -176,5 +198,13 @@ export function notificationTarget(notification: PublicNotification): Notificati
 
 export const notificationTargetPath = (notification: PublicNotification): string => {
   const target = notificationTarget(notification);
-  return target.tab ? `${target.path}?tab=${target.tab}` : target.path;
+  const params = new URLSearchParams();
+  if (target.tab) {
+    params.set("tab", target.tab);
+  }
+  if (target.comment) {
+    params.set("comment", target.comment);
+  }
+  const query = params.toString();
+  return query ? `${target.path}?${query}` : target.path;
 };

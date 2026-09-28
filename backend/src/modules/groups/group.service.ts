@@ -7,6 +7,7 @@ import { deleteImage } from "../expenses/attachment.service.js";
 import { deleteGroupRecurringData, pauseRulesForLeavingMember } from "../recurring/recurring.service.js";
 import { deleteGroupReminderData, pauseRemindersForLeavingMember } from "../reminders/reminder.service.js";
 import { deleteGroupBudgetData, pauseBudgetsForLeavingMember } from "../budgets/budget.service.js";
+import { deleteGroupCommentData } from "../comments/comment.service.js";
 import { ApiError } from "../../utils/ApiError.js";
 import { DEFAULT_CURRENCY } from "../common/money.js";
 import { assertOwnerInvariant, type AddMemberInput, type CreateGroupInput, type RoleInput, type UpdateGroupInput } from "./group.validation.js";
@@ -261,8 +262,8 @@ export async function restoreGroup(groupId: string, actorId: string): Promise<Pu
 
 /**
  * Irreversibly delete an archived group and every record that references it:
- * its expenses (including their GridFS receipts), settlements, reminders,
- * and recurring rules (with their generation ledger). Owner-only and
+ * its expenses (including their GridFS receipts and comments), settlements,
+ * reminders, and recurring rules (with their generation ledger). Owner-only and
  * archive-first: a group must be archived before it can be permanently
  * deleted, so this "undo" path never races active usage.
  *
@@ -297,6 +298,9 @@ export async function permanentlyDeleteGroup(groupId: string, actorId: string): 
     .filter((fileId): fileId is string => fileId !== null);
 
   await Settlement.deleteMany({ group: groupObjectId });
+  // Expense comments are child records of the group's expenses, so they are
+  // removed with them (personal comments have group: null and survive).
+  await deleteGroupCommentData(groupId);
   await Expense.deleteMany({ group: groupObjectId });
 
   // Recurring rules + their generation ledger are group-owned; remove them so

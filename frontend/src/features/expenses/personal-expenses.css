@@ -30,6 +30,21 @@
   gap: var(--sp-3);
 }
 
+/* The row keeps `.row` so the shared list chrome is unchanged; the wrapper owns
+   the separators now that a row can have an expanded section under it. */
+.personal-expense-wrap + .personal-expense-wrap {
+  border-top: 1px solid var(--border);
+}
+
+.personal-expense__comments {
+  padding: 0 var(--sp-4) var(--sp-4);
+  background: var(--accent-softer);
+}
+
+.personal-expense__comments .expense-comments {
+  margin-top: 0;
+}
+
 .personal-expense__icon {
   width: 38px;
   height: 38px;

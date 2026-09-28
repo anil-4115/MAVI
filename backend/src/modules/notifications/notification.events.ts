@@ -149,3 +149,33 @@ export function onSettlementRecorded(group: GroupLike, actorId: string, settleme
     currency: settlement.currency,
   });
 }
+
+export interface ExpenseCommentEventData {
+  commentId: string;
+  expenseId: string;
+  expenseTitle: string;
+}
+
+/** Deep link to the group Expenses tab with the commented expense targeted. */
+export const expenseCommentLink = (groupId: string, expenseId: string): string =>
+  `/groups/${groupId}?tab=expenses&comment=${expenseId}`;
+
+/**
+ * A comment was added to a group expense. Notify every active member except the
+ * author. The comment body is deliberately NOT copied into metadata (it stays on
+ * the expense); the recipient opens the expense from the deep link.
+ */
+export function onExpenseCommented(
+  group: GroupLike,
+  actorId: string,
+  comment: ExpenseCommentEventData,
+): NewNotification[] {
+  const groupId = group._id.toString();
+  return build(group, "expense_comment", actorId, activeMemberIds(group.members), {
+    ...groupMeta(group.name),
+    commentId: comment.commentId,
+    expenseId: comment.expenseId,
+    expenseTitle: comment.expenseTitle,
+    link: expenseCommentLink(groupId, comment.expenseId),
+  });
+}

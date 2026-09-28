@@ -30,6 +30,9 @@
  *   - B: Archived groups reject budget writes (409) but keep budgets readable;
  *     permanent delete cascades group budgets + alert ledger; leaving pauses the
  *     member's own group budgets while personal budgets survive.
+ *   - H.13: Archived groups keep expense comments readable (200) but reject
+ *     comment writes (409); permanent delete cascades the group's comments while
+ *     personal expense comments survive.
  *
  *   npx tsx scripts/group-lifecycle-smoke.ts
  */
@@ -46,6 +49,7 @@ import { Expense } from "../src/modules/expenses/expense.model.js";
 import { Settlement } from "../src/modules/settlements/settlement.model.js";
 import { Notification } from "../src/modules/notifications/notification.model.js";
 import { Budget, BudgetAlertLedger } from "../src/modules/budgets/budget.model.js";
+import { Comment } from "../src/modules/comments/comment.model.js";
 import { currentMonthUtc } from "../src/modules/analytics/analytics.service.js";
 import { ATTACHMENT_BUCKET_NAME } from "../src/modules/expenses/attachment.service.js";
 
@@ -190,6 +194,7 @@ async function cleanUp(): Promise<void> {
     $or: [{ owner: { $in: ids } }, { group: { $in: gids } }, { budget: { $in: budgetIds } }],
   });
   await Budget.deleteMany({ _id: { $in: budgetIds } });
+  await Comment.deleteMany({ $or: [{ author: { $in: ids } }, { group: { $in: gids } }] });
   await Notification.deleteMany({ group: { $in: gids } });
   await Notification.deleteMany({ recipient: { $in: ids } });
   await Settlement.deleteMany({ group: { $in: gids } });
@@ -285,6 +290,14 @@ async function main(): Promise<void> {
     check(personalExp.length === 24, "SETUP: personal expense created");
     check((await upload(base, `/expenses/personal/${personalExp}/attachment`, tokenMember, "keep.jpg", JPEG)).status === 200, "SETUP: personal receipt attached");
 
+    /* Expense comments: a group comment on the doomed expense (cascade) and a
+       personal comment on the member's expense (must survive). */
+    check((await post(base, `/groups/${g1Id}/expenses/${targetExp}/comments`, tokenMember, { body: "doomed group comment" })).status === 201, "SETUP: group comment created");
+    check((await post(base, `/expenses/personal/${personalExp}/comments`, tokenMember, { body: "keep this personal comment" })).status === 201, "SETUP: personal comment created");
+    const g1CommentsBefore = await Comment.countDocuments({ group: new Types.ObjectId(g1Id) });
+    const personalCommentsBefore = await Comment.countDocuments({ group: null, expense: new Types.ObjectId(personalExp) });
+    check(g1CommentsBefore === 1 && personalCommentsBefore === 1, "SETUP: group + personal comments present before the delete");
+
     /* -------- g3: restore lifecycle group (P2) ---------- */
     const g3 = await post(base, "/groups", tokenOwner, { name: "Restore group", currency: CURRENCY });
     const g3Id = ((g3.json?.data as Jsonable).group as Jsonable).id as string;
@@ -366,6 +379,8 @@ async function main(): Promise<void> {
     check((await post(base, `/groups/${g1Id}/budgets`, tokenOwner, { category: "Bills", amountMinor: 100 })).status === 409, "P3: create budget on archived group -> 409");
     check((await patch(base, `/groups/${g1Id}/budgets/${g1BudgetId}`, tokenOwner, { amountMinor: 1 })).status === 409, "P3: edit budget on archived group -> 409");
     check((await post(base, `/groups/${g1Id}/budgets/${g1BudgetId}/pause`, tokenOwner, {})).status === 409, "P3: pause budget on archived group -> 409");
+    check((await get(base, `/groups/${g1Id}/expenses/${targetExp}/comments`, tokenOwner)).status === 200, "P3: archived group comments stay readable");
+    check((await post(base, `/groups/${g1Id}/expenses/${targetExp}/comments`, tokenOwner, { body: "too late" })).status === 409, "P3: comment on archived group -> 409");
 
     /* -------- P4: permanent delete gating (409 unless archived, owner) ----- */
     check((await del(base, `/groups/${g2Id}`, tokenOwner)).status === 409, "P4: delete non-archived -> 409");
@@ -402,6 +417,11 @@ async function main(): Promise<void> {
     check((await Settlement.countDocuments({ group: gid })) === 0, "P5: no settlement rows remain for deleted group");
     check((await Budget.countDocuments({ group: gid })) === 0, "P5: no budget rows remain for deleted group");
     check((await BudgetAlertLedger.countDocuments({ group: gid })) === 0, "P5: no budget alert ledger rows remain for deleted group");
+    check((await Comment.countDocuments({ group: gid })) === 0, "P5: no expense comments remain for deleted group");
+    check(
+      (await Comment.countDocuments({ group: null, expense: new Types.ObjectId(personalExp) })) === personalCommentsBefore,
+      "P5: personal expense comments survive the cascade",
+    );
     check((await Budget.countDocuments({ _id: new Types.ObjectId(memberBudgetId) })) === 1, "P5: personal budget survives the group cascade");
     check(
       (await Notification.countDocuments({ group: gid })) === g1NotifBeforeDelete,

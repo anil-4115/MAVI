@@ -7,6 +7,8 @@ import type { PaginatedResult } from "../common/pagination.js";
 export {
   activeMemberIds,
   leaderIds,
+  expenseCommentLink,
+  onExpenseCommented,
   onExpenseCreated,
   onGroupArchived,
   onGroupRestored,

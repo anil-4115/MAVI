@@ -9,11 +9,18 @@ import { useToast } from "../../../components/ui/Toast";
 import { formatDate } from "../../../lib/format";
 import { formatMoney } from "../../../lib/money";
 import { getErrorMessage } from "../../../services/api";
+import { useAuth } from "../../auth/useAuth";
 import {
   deletePersonalExpense,
   listPersonalExpenses,
   type PublicExpense,
 } from "../api/expensesApi";
+import {
+  createPersonalComment,
+  deletePersonalComment,
+  listPersonalComments,
+} from "../api/commentsApi";
+import { ExpenseComments } from "./ExpenseComments";
 import { PersonalExpenseForm } from "./PersonalExpenseForm";
 
 const PAGE_SIZE = 20;
@@ -25,6 +32,7 @@ interface PersonalExpensesPanelProps {
 
 /** Personal expenses list + add/edit form, without the page chrome. */
 export function PersonalExpensesPanel({ autoAdd = false, onFormClosed }: PersonalExpensesPanelProps) {
+  const { user } = useAuth();
   const [expenses, setExpenses] = useState<PublicExpense[] | null>(null);
   const [total, setTotal] = useState(0);
   const [error, setError] = useState<string | null>(null);
@@ -34,6 +42,7 @@ export function PersonalExpensesPanel({ autoAdd = false, onFormClosed }: Persona
   const [editing, setEditing] = useState<PublicExpense | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<PublicExpense | null>(null);
   const [isDeleting, setIsDeleting] = useState(false);
+  const [commentsFor, setCommentsFor] = useState<string | null>(null);
 
   const [actionError, setActionError] = useState<string | null>(null);
   const { addToast } = useToast();
@@ -117,6 +126,7 @@ export function PersonalExpensesPanel({ autoAdd = false, onFormClosed }: Persona
       await deletePersonalExpense(deleteTarget.id);
       setDeleteTarget(null);
       addToast("Expense deleted.", "success");
+      setCommentsFor((current) => (current === deleteTarget.id ? null : current));
       void loadFirstPage();
     } catch (deleteError) {
       setActionError(getErrorMessage(deleteError));
@@ -157,41 +167,67 @@ export function PersonalExpensesPanel({ autoAdd = false, onFormClosed }: Persona
         ) : (
           <>
             <ul className="rows">
-              {expenses.map((expense) => (
-                <li key={expense.id} className="row personal-expense">
-                  <span className="personal-expense__icon" aria-hidden="true">
-                    <Icon name="expenses" size={16} />
-                  </span>
-                  <div className="personal-expense__body">
-                    <p className="row__primary">{expense.title}</p>
-                    <p className="row__secondary expense-row__indicator">
-                      {formatDate(expense.expenseDate)}
-                      {expense.attachment && <span className="badge badge--accent">Receipt</span>}
-                    </p>
-                  </div>
-                  <p className="row__meta personal-row__meta">
-                    <span className="personal-row__amount">
-                      {formatMoney(expense.amountMinor, expense.currency)}
-                    </span>
-                    <span className="personal-row__actions">
-                      <button
-                        className="btn btn--ghost btn--sm"
-                        type="button"
-                        onClick={() => openEditForm(expense)}
-                      >
-                        Edit
-                      </button>
-                      <button
-                        className="btn btn--danger btn--sm"
-                        type="button"
-                        onClick={() => setDeleteTarget(expense)}
-                      >
-                        Delete
-                      </button>
-                    </span>
-                  </p>
-                </li>
-              ))}
+              {expenses.map((expense) => {
+                const showComments = commentsFor === expense.id;
+                return (
+                  <li key={expense.id} className="personal-expense-wrap">
+                    <div className="row personal-expense">
+                      <span className="personal-expense__icon" aria-hidden="true">
+                        <Icon name="expenses" size={16} />
+                      </span>
+                      <div className="personal-expense__body">
+                        <p className="row__primary">{expense.title}</p>
+                        <p className="row__secondary expense-row__indicator">
+                          {formatDate(expense.expenseDate)}
+                          {expense.attachment && <span className="badge badge--accent">Receipt</span>}
+                        </p>
+                      </div>
+                      <p className="row__meta personal-row__meta">
+                        <span className="personal-row__amount">
+                          {formatMoney(expense.amountMinor, expense.currency)}
+                        </span>
+                        <span className="personal-row__actions">
+                          <button
+                            className="btn btn--ghost btn--sm"
+                            type="button"
+                            aria-expanded={showComments}
+                            onClick={() => setCommentsFor(showComments ? null : expense.id)}
+                          >
+                            Comments
+                          </button>
+                          <button
+                            className="btn btn--ghost btn--sm"
+                            type="button"
+                            onClick={() => openEditForm(expense)}
+                          >
+                            Edit
+                          </button>
+                          <button
+                            className="btn btn--danger btn--sm"
+                            type="button"
+                            onClick={() => setDeleteTarget(expense)}
+                          >
+                            Delete
+                          </button>
+                        </span>
+                      </p>
+                    </div>
+                    {showComments && (
+                      <div className="personal-expense__comments">
+                        <ExpenseComments
+                          key={expense.id}
+                          listComments={(params) => listPersonalComments(expense.id, params)}
+                          createComment={(commentBody) => createPersonalComment(expense.id, { body: commentBody })}
+                          deleteComment={(commentId) => deletePersonalComment(expense.id, commentId)}
+                          currentUserId={user?.id ?? null}
+                          emptyTitle="No notes yet"
+                          emptyDescription="Add a private note to remind yourself about this expense."
+                        />
+                      </div>
+                    )}
+                  </li>
+                );
+              })}
             </ul>
 
             {expenses.length < total && (

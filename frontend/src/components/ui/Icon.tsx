@@ -42,6 +42,7 @@ export type IconName =
   | "sparkles"
   | "clock"
   | "bell-off"
+  | "comment"
   | "filter";
 
 /* eslint-disable react/no-array-index-key */
@@ -207,6 +208,11 @@ const BELL_OFF = [
   <path key="4" d="M6 9v4c0 2-1.6 3-1.6 3h12.1" />,
 ];
 
+const COMMENT = [
+  <path key="1" d="M4 5.5A1.5 1.5 0 015.5 4h13A1.5 1.5 0 0120 5.5v9a1.5 1.5 0 01-1.5 1.5H9.6L4.4 20a.5.5 0 01-.8-.4V5.5z" />,
+  <path key="2" d="M8 9h8M8 12.5h5" />,
+];
+
 const FILTER = [
   <path key="1" d="M4 6h16" />,
   <path key="2" d="M7 12h10" />,
@@ -248,6 +254,7 @@ const ICONS: Record<string, ReactNode[]> = {
   sparkles: SPARKLES,
   clock: CLOCK,
   "bell-off": BELL_OFF,
+  comment: COMMENT,
   filter: FILTER,
 };
 

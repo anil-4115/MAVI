@@ -7,6 +7,8 @@
 import {
   activeMemberIds,
   leaderIds,
+  expenseCommentLink,
+  onExpenseCommented,
   onExpenseCreated,
   onGroupArchived,
   onGroupRestored,
@@ -56,8 +58,9 @@ const TYPES = [
   "settlement_recorded",
   "reminder",
   "budget_alert",
+  "expense_comment",
 ];
-check(NOTIFICATION_TYPES.length === TYPES.length, "catalogue: exactly 12 notification types");
+check(NOTIFICATION_TYPES.length === TYPES.length, "catalogue: exactly 13 notification types");
 for (const t of TYPES) {
   check((NOTIFICATION_TYPES as readonly string[]).includes(t), `catalogue: includes ${t}`);
 }
@@ -78,8 +81,43 @@ check(
   "expense_created: metadata carries expense id/title/amount/currency",
 );
 
-/* -------------------------------- group_invitation -------------------------- */
-const inviteItems = onGroupInvitation(gExp, "a", "b");
+/* --------------------------------- expense_comment -------------------------- */
+const gComment = group([m("a", "owner"), m("b"), m("c"), m("d", "member", "invited"), m("e", "member", "declined")]);
+const commentItems = onExpenseCommented(gComment, "b", { commentId: "c1", expenseId: "e1", expenseTitle: "Dinner" });
+check(commentItems.length === 2 && sameIds(commentItems.map((i) => i.recipientId), ["a", "c"]), "expense_comment: notifies every active member except the author");
+check(
+  commentItems.every((i) => i.type === "expense_comment" && i.groupId === "g1" && i.actorId === "b"),
+  "expense_comment: type/group/actor set",
+);
+check(
+  commentItems.every(
+    (i) =>
+      i.metadata.commentId === "c1" &&
+      i.metadata.expenseId === "e1" &&
+      i.metadata.expenseTitle === "Dinner" &&
+      i.metadata.groupName === "Test Group" &&
+      i.metadata.link === "/groups/g1?tab=expenses&comment=e1",
+  ),
+  "expense_comment: metadata carries comment/expense ids + deep link",
+);
+check(
+  commentItems.every((i) => !JSON.stringify(i.metadata).includes("bodyText")),
+  "expense_comment: the comment body is never copied into metadata",
+);
+check(
+  onExpenseCommented(gComment, "b", { commentId: "c2", expenseId: "e1", expenseTitle: "Dinner" }).length === 2,
+  "expense_comment: one event per comment (no dedupe/ledger)",
+);
+check(
+  expenseCommentLink("g9", "e9") === "/groups/g9?tab=expenses&comment=e9",
+  "expense_comment: deep-link builder",
+);
+check(
+  onExpenseCommented(group([m("solo")]), "solo", { commentId: "c3", expenseId: "e3", expenseTitle: "Solo" }).length === 0,
+  "expense_comment: a solo group produces no notifications",
+);
+
+/* -------------------------------- group_invitation -------------------------- */const inviteItems = onGroupInvitation(gExp, "a", "b");
 check(inviteItems.length === 1 && inviteItems[0].recipientId === "b" && inviteItems[0].actorId === "a", "group_invitation: notifies the invitee, actor = inviter");
 check(inviteItems[0].metadata.inviteeId === "b" && inviteItems[0].metadata.groupName === "Test Group", "group_invitation: metadata carries invitee + group name");
 check(onGroupInvitation(gExp, "b", "b").length === 0, "group_invitation: self-invite never notifies the actor");

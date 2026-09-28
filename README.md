@@ -13,9 +13,10 @@ Split group expenses and track who owes whom. MAVI is a MERN (MongoDB, Express, 
   - **Percentage** — split by percentages that must sum to 100%.
   - **Shares** — split in proportion to integer shares.
   - **Item-wise** — split multiple line items, each allocated to participants.
+- **Expense comments** — a plain-text conversation (1–300 characters, no editing) on any group or personal expense. Every active group member can read and comment; the author or the group owner can delete, and admins have no moderation power. Group comments are permanent with the group, personal comments are private, and new comments notify the other active members with a deep link to the exact expense.
 - **Balances** — derived (never stored) net / pairwise balances, outstanding totals, and settlement suggestions.
 - **Settlements** — record a payer → receiver settlement with a note, plus cancellation (creator or owner), with notifications and balance re-derivation on every change.
-- **Notifications** — in-app notifications for invitations, accepted/declined invites, role changes, expenses, settlements, removals, leaves, ownership transfers, and archives; unread counts, read/unread filters, mark-one/mark-all read, pagination, and an activity view.
+- **Notifications** — in-app notifications for invitations, accepted/declined invites, role changes, expenses, expense comments, settlements, removals, leaves, ownership transfers, and archives; unread counts, read/unread filters, mark-one/mark-all read, pagination, and an activity view.
 - **Personal expenses** — an isolated, per-user expense list independent of any group, with create/edit/soft-delete.
 - **Recurring expenses** — automate personal or group bills (daily / weekly / monthly / yearly) using any of the six splitting methods; rules generate normal expenses on schedule (idempotent, missed occurrences skipped), support pause/resume and manual "Generate now", and are managed by the rule creator or the group owner.
 - **Reminders** — personal or group reminders for one-time nudges, specific settlements, balance checks (fires only while you still owe/are owed), and recurring rules (repeats `offsetDays` before each occurrence); triggered reminders become `reminder` notifications with deep links (a unified `scheduler:run` cron processes recurring rules, then reminders, then budget alerts, with claim-before-delivery idempotency).
@@ -42,7 +43,8 @@ Split group expenses and track who owes whom. MAVI is a MERN (MongoDB, Express, 
 │   │   ├── middleware/      error handler, not-found, request logger
 │   │   ├── routes/          `/api` router composition
 │   │   ├── modules/         auth · users · groups · expenses · splitting · balances ·
-│   │   │                    settlements · notifications · recurring · reminders · budgets · health · common
+│   │   │                    settlements · notifications · comments · recurring ·
+│   │   │                    reminders · budgets · health · common
 │   │   └── utils/           shared helpers
 │   └── scripts/             self-tests and live smoke scripts
 └── frontend/                React 19 + Vite + TypeScript
@@ -62,7 +64,9 @@ All endpoints live under `/api` and are JWT-protected except `/api/auth/register
 - `GET/PATCH /api/users/me`
 - `POST/GET /api/groups`, `GET/PATCH/DELETE /api/groups/:groupId`, group members (invite, respond, roles, remove, leave, transfer, archive)
 - `POST/GET /api/groups/:groupId/expenses`, `PATCH/DELETE` expense detail
+- `GET/POST /api/groups/:groupId/expenses/:expenseId/comments`, `DELETE /api/groups/:groupId/expenses/:expenseId/comments/:commentId`
 - `POST/GET /api/expenses/personal`, `PATCH/DELETE` personal expense detail
+- `GET/POST /api/expenses/personal/:expenseId/comments`, `DELETE /api/expenses/personal/:expenseId/comments/:commentId`
 - `GET /api/groups/:groupId/balances`, `GET /api/balances/...` (net / pairwise / suggestions)
 - `POST/GET /api/groups/:groupId/settlements`, `DELETE /api/settlements/:settlementId`
 - `GET /api/notifications` (+ filters/pagination), `GET /api/notifications/unread-count`, `PATCH /api/notifications/:notificationId/read`, `PATCH /api/notifications/read-all`
@@ -134,6 +138,7 @@ Deployment architecture: **Vercel** serves the static frontend `dist/` (SPA hist
 - **UI polish (T.3)** — audit-driven polish; frontend build and lint clean (0 errors).
 - **Production build (T.4)** — frontend + backend production builds pass; backend started from its compiled output with `NODE_ENV=production`; `/api/health` → HTTP 200 (database connected); production error responses sanitized; secret/bundle audit passed; live browser sweep of all major routes passed with 0 console errors.
 - **Regression** — backend self-tests green (splitting 65, balances 89, settlements 50, notifications 36) and smoke suites green (settlements 48/48, notifications 51/51).
+- **Expense comments (H.13)** — `scripts/comments-selftest.ts` **109/109** and `scripts/comments-smoke.ts` **88/88** (live HTTP), with `group-lifecycle` **117/117**, `budget-selftest` **199/199** and `notifications-selftest` **49/49** re-verified. All 30 backend test scripts are green.
 
 See `docs/MAVI_BUILD_ROADMAP.md` for the full build history and status.
 

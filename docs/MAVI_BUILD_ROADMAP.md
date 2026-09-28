@@ -205,6 +205,17 @@ Architecture:
 - Scheduler: `scripts/run-scheduler.ts` gains a third stage (recurring rules → reminders → budget alerts) inside the same Railway cron one-shot (`npm run scheduler:run`); failures are logged per budget without sensitive data and exit non-zero
 - Tests: backend `npm run build` clean; `scripts/budget-selftest.ts` **199/199** (pure thresholds/percent/levels/links/content + model/service coverage: CRUD, uniqueness 409, personal 404/409 validation, group authz 404/403 + creator-or-owner rules, archived read/write 409, pause/resume, personal + group summaries incl. owner-share progress and paused budgets still counted, breakdown merging across budget owners, lifecycle pause/cascade, alert idempotency, archived-skip-without-burning); `scripts/budget-smoke.ts` **122/122** live and self-cleaning (HTTP CRUD, validation battery, authz 404/403, archived group reads + 409 writes, summary/owner-share progress, pause/resume, delete 204, alert → `budget_alert` in the notification feed with a resolvable link); regression: `group-lifecycle-smoke.ts` extended to **110/110** (budget cascade on permanent delete, archived budget writes, personal budget preserved when a member leaves, leaving member's budget paused), `notifications-selftest.ts` **41/41** (12 types), and **all 27 backend scripts green**
 
+#### H.13 Expense Comments — COMPLETE (P6)
+
+- New `comments` module: a single `Comment` document (`group` nullable, `expense`, `author`, `body`, timestamps) — the smallest possible scope, **read / create / delete only**. There is no edit endpoint, no edit affordance in the UI, and no comment scope, so an expense can never grow a second conversation type
+- APIs (all under `authenticate`): group `GET/POST /api/groups/:groupId/expenses/:expenseId/comments`, `DELETE …/comments/:commentId`; personal `GET/POST /api/expenses/personal/:expenseId/comments`, `DELETE …/comments/:commentId`. Body is trimmed, **1–300 characters**, plain text (multiline/emoji allowed), and client-supplied `author`/`group`/`expense`/`canDelete` are rejected rather than trusted
+- Reused the existing expense access rules instead of duplicating them: `expense.service.ts` gained **additive** exports (`GroupExpenseAccess`, `resolveGroupExpenseForRead`, `resolveGroupExpenseForWrite`, `resolvePersonalExpense`, `activeGroupOwnerId`) and every attachment check keeps its previous behavior. Comments therefore inherit exactly the semantics the product already approved: an archived or voided expense is not writable, and personal expenses stay owner-only
+- Authorization: any **active** group member who can see the expense may read and comment; the comment author or the **active role owner** may delete (`group.createdBy` is deliberately not an owner source); admins get **no** moderation right. Non-members, invited/declined users and removed members get a uniform **404** (no existence leak); archived groups stay readable but every comment write/delete is **409**. `canDelete` is computed server-side and rendered as delivered
+- Author names are hydrated from the current `User` record at serialization time (never snapshotted), degrade to `"Unknown"` for a deleted author, and email is never exposed. Ordering is **oldest-first** (`createdAt`, then `_id`) with the shared `parsePagination` (default 20, max 100)
+- Notification semantics: new `expense_comment` type (**13** total). Creating a group comment notifies **every active group member except the author**; personal comments notify nobody. Metadata carries `groupName/commentId/expenseId/expenseTitle/link` — the **comment body is never copied** into metadata — and `link` is the backend-built `/groups/:groupId?tab=expenses&comment=<expenseId>` deep link. Deleting a comment does **not** retract the already-delivered notification
+- Lifecycle integration: permanent group delete cascades the group's comments (before its expenses) while personal comments (`group: null`) survive; delivered notifications remain historical records. A removed member's comments are retained and stay readable to the group, and a voided expense's comments are retained but unreachable through normal expense access
+- Tests: backend `npm run build` clean; `scripts/comments-selftest.ts` **109/109** (validation battery, model indexes, notification event/link, then live service coverage: authorization matrix, per-recipient notification counts, hydration/rename/deleted-author, removal access, pagination, delete rights, voided/archived behavior, personal scope, retention + purge cascade); `scripts/comments-smoke.ts` **88/88** live HTTP and self-cleaning (routes registered, envelope shapes, 401 unauthenticated, validation 400s, authz 404/403, archived reads + 409 writes, pagination + limit cap, notification recipients/metadata/body-absence, delete confirmation path, group-delete cascade with personal survival and notification history preserved); regression green — `group-lifecycle-smoke` **117/117**, `budget-selftest` **199/199**, `notifications-selftest` **49/49**, and **all 30 backend test scripts green**
+
 ### Frontend
 
 #### Authentication — COMPLETE
@@ -351,6 +362,19 @@ Architecture:
 - Create/edit uses a new shared `components/ui/Modal.tsx` (focus moves into the dialog, Escape and backdrop click dismiss, focus returns to the trigger); destructive delete keeps `ConfirmDialog`, whose message clarifies that already-sent alerts are kept. `budgets.css` uses existing design tokens so light/dark/blue/system themes all work, the meter/badge tones mirror the four backend statuses, and the toolbar/rows/columns stack on small screens
 - Notifications: `budget_alert` added to `NOTIFICATION_TYPES` (12), `describe.ts` gains its label, heading/detail and `notificationTarget` routing through the backend-supplied `metadata.link` (fallback `/tools/budget`) so the sentinel group id is never rendered, and `NotificationsPage` maps the type to the `wallet` icon. Budget money is deliberately **not** re-formatted client-side (the metadata carries minor units without a currency), so the backend's own wording is shown as delivered
 - Verification: frontend `npm run build` clean (201 modules) and `npm run lint` (oxlint) 0 errors — only the app-wide benign `set-state-in-effect` data-fetch warnings, two of them in the new files using the same pattern as `useReminders`/`RemindersPage`; backend `npm run build` clean; **all 27 backend scripts green** (budget-selftest 199/199, budget-smoke 122/122, group-lifecycle 110/110, notifications-selftest 41/41). The manual browser/responsive/theme pass was completed by the reviewer and passed.
+
+#### F.13 Expense Comments UI — COMPLETE (P6)
+
+- New API layer `features/expenses/api/commentsApi.ts` mirroring the backend contract exactly (`PublicComment`, `PublicCommentAuthor`, `COMMENT_BODY_MAX_LENGTH`, `listComments/createComment/deleteComment` for the group and personal scopes); components never call axios
+- New shared component `features/expenses/components/ExpenseComments.tsx`: one conversation surface reused by both scopes, driven entirely by injected `listComments`/`createComment`/`deleteComment` callbacks. Oldest-first list (20/page, "Load more" with de-duplicated appends), avatar + name (own comments read "You") + relative time, plain-text body rendered with `white-space: pre-wrap` so authored line breaks survive, live `n/300` counter with a danger state past the limit, Cmd/Ctrl+Enter to post, loading `Spinner`, load `Banner` + Try again, compact empty state, and success toasts
+- Comments are **immutable by design**: there is no edit control anywhere. Deletion is the only destructive action, shown solely when the backend's `canDelete` is true and confirmed through the shared `ConfirmDialog`; a local removal keeps the expanded page position instead of resetting the conversation
+- Group Expenses tab: the conversation renders inside the existing expandable expense detail (after the receipt section), with `readOnly` on archived groups — the conversation stays readable, the composer and every delete control disappear, and an explicit hint explains why. Because the row is expandable, `key={detail.id}` remounts the component per expense so one expense's comments can never leak into another's
+- Deep link: `expense_comment` notifications route to `/groups/:groupId?tab=expenses&comment=<expenseId>`. `ExpensesTab` reads the param, and when the target is not on the first page it **pages forward from the backend** (never filtering client-side) until the expense appears, then loads the detail, expands the row, focuses the conversation and shows a dismissible banner; if the expense is gone it says so instead of failing silently. The param is consumed last (after the awaits) so a refresh cannot re-trigger the jump or cancel the in-flight load
+- Personal expenses: each row gained a `Comments` toggle (`aria-expanded`) that reveals the same component with personal-scope endpoints and private-note copy; deleting the expense closes the conversation. The row markup keeps the shared `.row` chrome while the wrapper owns the separators, so the existing list styling is unchanged
+- Notifications: `expense_comment` added to `NOTIFICATION_TYPES` and `NOTIFICATION_TYPE_LABELS` ("Comments"), `describe.ts` gained a heading/detail clause built only from `expenseTitle` + `groupName` (the body is never in metadata), `notificationTarget` returns the expenses tab plus the backend's `expenseId` as the focus target, and a new `comment` speech-bubble icon was added to the design-system `Icon` set. `notificationTargetPath` now composes the query string, so the tab and focus params can travel together
+- Design system: new `expense-comments` primitives in `expenses.css` (head/count, empty, list, comment row, composer, counter, load-more, deep-link focus ring) and three `personal-expense` wrapper rules; `Banner` gained a `warning` tone (the CSS already existed) for the "expense is gone" case. Everything uses the shared tokens, so light/dark/blue/system themes all work, and the row/composer stack at ≤640px
+- Conventions: `import type` (verbatimModuleSyntax), no enums, no new dependencies, no client-side financial math, `canDelete` never re-derived
+- Verification: frontend `npm run build` clean (203 modules) and `npm run lint` (oxlint) **0 errors** — the two new `set-state-in-effect` data-fetch warnings are the same app-wide benign category as every other page; backend `npm run build` clean; H.13 `comments-selftest` 109/109 + `comments-smoke` 88/88, and all 30 backend test scripts green
 
 ### Finalization
 
@@ -547,6 +571,7 @@ expenses/
 balances/
 settlements/
 notifications/
+comments/
 common/
 ```
 
@@ -582,6 +607,7 @@ notifications/
 - H.10 Recurring Expenses — DONE
 - H.11 Reminders — DONE (P5)
 - H.12 Budget Planner — DONE (P5)
+- H.13 Expense Comments — DONE (P6)
 
 **Frontend:**
 
@@ -597,6 +623,7 @@ notifications/
 - F.10 Recurring Expenses UI — DONE
 - F.11 Reminders UI — DONE (P5)
 - F.12 Budget Planner UI — DONE (P5)
+- F.13 Expense Comments UI — DONE (P6)
 
 **Final:**
 
@@ -728,8 +755,37 @@ budget-smoke 122/122, group-lifecycle 110/110, notifications-selftest 41/41),
 frontend build 201 modules + oxlint 0 errors. The manual browser/responsive/theme
 pass was completed by the reviewer and passed.
 
+**P6 H.13 + F.13 — Expense Comments (COMPLETE — ready for the milestone commit)**:
+a `comments` module that is deliberately the smallest possible conversation
+feature — read / create / delete on one expense, **no edit anywhere** — with a
+trimmed 1–300 character plain-text body, oldest-first ordering and shared
+pagination. The module reuses the expense access rules through **additive**
+exports in `expense.service.ts` (`resolveGroupExpenseForRead/Write`,
+`resolvePersonalExpense`, `activeGroupOwnerId`) instead of duplicating them, so
+archived/voided/personal semantics are identical to attachments and balances.
+Any active group member may read and comment; the author or the **active role
+owner** may delete and admins have **no** moderation right (`canDelete` is
+computed server-side and rendered as delivered); non-members, invited and
+removed members get a uniform 404, archived groups stay readable with 409 on
+writes. Author names are hydrated from the current `User` ("Unknown" if the
+account is gone), never snapshotted. New `expense_comment` notification type
+(13 total) notifies every other active group member (personal comments notify
+nobody) with `groupName/commentId/expenseId/expenseTitle/link` — never the
+comment body — and deleting a comment does not retract it. Permanent group delete
+cascades the group's comments and preserves personal ones and all notification
+history. Frontend: one shared `ExpenseComments` component (list + composer +
+`ConfirmDialog` delete, no edit affordance) used in the group expense detail and
+behind a per-row toggle on personal expenses, with archived groups read-only;
+`expense_comment` notifications deep-link to the exact commented expense
+(`?tab=expenses&comment=…`), paging forward through the backend list when the
+expense is not on page one and showing a dismissible banner once opened. Verified:
+backend `tsc` clean, `comments-selftest` **109/109**, `comments-smoke` **88/88**,
+regression green (`group-lifecycle` **117/117**, `budget-selftest` **199/199**,
+`notifications-selftest` **49/49**) with **all 30 backend test scripts green**,
+frontend build 203 modules + oxlint 0 errors.
+
 **Next major step: T.5 — Deployment** (do not start without approval). The
-feature roadmap is complete through H.12/F.12 (P5); T.4 (Production build) is done —
+feature roadmap is complete through H.13/F.13 (P6); T.4 (Production build) is done —
 frontend API base URL is env-configurable via `VITE_API_URL`, production backend
 verified (`npm start` on `PORT`/`NODE_ENV=production`, sanitized errors, /api/health
 green), and the served production build passed the live sweep (8/8, 0 console

@@ -18,6 +18,7 @@ export const NOTIFICATION_TYPES = [
   "group_archived",
   "group_restored",
   "expense_created",
+  "expense_comment",
   "settlement_recorded",
   "reminder",
   "budget_alert",

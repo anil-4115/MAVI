@@ -18,6 +18,7 @@ export const NOTIFICATION_TYPES = [
   "settlement_recorded",
   "reminder",
   "budget_alert",
+  "expense_comment",
 ] as const;
 
 export type NotificationType = (typeof NOTIFICATION_TYPES)[number];

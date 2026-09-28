@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { Banner } from "../../../components/ui/Banner";
 import { ConfirmDialog } from "../../../components/ui/ConfirmDialog";
@@ -20,6 +20,12 @@ import {
   type PublicExpense,
   type SplitMethod,
 } from "../api/expensesApi";
+import {
+  createGroupComment,
+  deleteGroupComment,
+  listGroupComments,
+} from "../api/commentsApi";
+import { ExpenseComments } from "./ExpenseComments";
 import { ExpenseForm } from "./ExpenseForm";
 import { ReceiptAttachment } from "./ReceiptAttachment";
 
@@ -70,6 +76,8 @@ export function ExpensesTab({
   const [voidTarget, setVoidTarget] = useState<PublicExpense | null>(null);
   const [isVoiding, setIsVoiding] = useState(false);
   const [actionError, setActionError] = useState<string | null>(null);
+  const [deepLinkNote, setDeepLinkNote] = useState<{ tone: "success" | "warning"; text: string } | null>(null);
+  const [focusedExpenseId, setFocusedExpenseId] = useState<string | null>(null);
   const { addToast } = useToast();
 
   const [searchParams, setSearchParams] = useSearchParams();
@@ -113,6 +121,98 @@ export function ExpensesTab({
     void loadFirstPage();
   }, [loadMembers, loadFirstPage]);
 
+  /* Deep link `?comment=<expenseId>` (expense_comment notifications) opens the
+     conversation on that expense. When the target is not on the first page the
+     list pages forward until it appears, then expands it and explains why it was
+     opened. The param is consumed so a refresh does not re-trigger the jump, and
+     the list itself is only ever refetched from the backend (never filtered
+     client-side). */
+  const expensesRef = useRef<PublicExpense[]>([]);
+  useEffect(() => {
+    expensesRef.current = expenses;
+  }, [expenses]);
+
+  const deepLinkRef = useRef<string | null>(null);
+  useEffect(() => {
+    const target = searchParams.get("comment");
+    if (!target) {
+      deepLinkRef.current = null;
+      return undefined;
+    }
+    if (isInitialLoading || deepLinkRef.current === target) {
+      return undefined;
+    }
+    deepLinkRef.current = target;
+
+    let active = true;
+    const consumeParam = () => {
+      const params = new URLSearchParams(searchParams);
+      params.delete("comment");
+      const query = params.toString();
+      setSearchParams(query ? `?${query}` : {}, { replace: true });
+    };
+
+    const openTarget = async () => {
+      let collected = expensesRef.current;
+      let page = Math.floor(collected.length / PAGE_SIZE) + 1;
+      let found = collected.some((expense) => expense.id === target);
+      try {
+        while (!found) {
+          const result = await listGroupExpenses(groupId, { page, limit: PAGE_SIZE });
+          if (!active) {
+            return;
+          }
+          const known = new Set(collected.map((expense) => expense.id));
+          collected = [...collected, ...result.items.filter((expense) => !known.has(expense.id))];
+          setExpenses(collected);
+          setTotal(result.total);
+          found = collected.some((expense) => expense.id === target);
+          page += 1;
+          if (page > result.totalPages) {
+            break;
+          }
+        }
+      } catch (loadError) {
+        if (active) {
+          setDeepLinkNote({ tone: "warning", text: getErrorMessage(loadError) });
+          consumeParam();
+        }
+        return;
+      }
+      if (!active) {
+        return;
+      }
+      if (!found) {
+        setDeepLinkNote({ tone: "warning", text: "That expense is no longer in this group's list." });
+        consumeParam();
+        return;
+      }
+      /* Load the detail BEFORE consuming the param: updating the URL re-runs this
+         effect, which cancels the in-flight work through the `active` guard. */
+      try {
+        const detail = await getGroupExpense(groupId, target);
+        if (!active) {
+          return;
+        }
+        setDetailCache((current) => ({ ...current, [target]: detail }));
+      } catch (loadError) {
+        if (!active) {
+          return;
+        }
+        setActionError(getErrorMessage(loadError));
+      }
+      setDetailId(target);
+      setFocusedExpenseId(target);
+      setDeepLinkNote({ tone: "success", text: "Opened this expense from a notification." });
+      consumeParam();
+    };
+
+    void openTarget();
+    return () => {
+      active = false;
+    };
+  }, [searchParams, isInitialLoading, groupId, setSearchParams]);
+
   const handleLoadMore = async () => {
     setIsLoadingMore(true);
     setActionError(null);
@@ -148,9 +248,11 @@ export function ExpensesTab({
   const handleDetailToggle = async (expenseId: string) => {
     if (detailId === expenseId) {
       setDetailId(null);
+      setFocusedExpenseId(null);
       return;
     }
     setDetailId(expenseId);
+    setFocusedExpenseId(null);
     if (detailCache[expenseId]) {
       return;
     }
@@ -218,6 +320,20 @@ export function ExpensesTab({
   return (
     <div>
       {actionError && <Banner tone="error">{actionError}</Banner>}
+      {deepLinkNote && (
+        <Banner tone={deepLinkNote.tone}>
+          <span className="expense-comments__note">
+            {deepLinkNote.text}
+            <button
+              className="btn btn--link btn--sm"
+              type="button"
+              onClick={() => setDeepLinkNote(null)}
+            >
+              Dismiss
+            </button>
+          </span>
+        </Banner>
+      )}
 
       {!archived && (
         <div className="members-toolbar">
@@ -311,6 +427,22 @@ export function ExpensesTab({
                               }}
                             />
                           </div>
+
+                          <ExpenseComments
+                            key={detail.id}
+                            listComments={(params) => listGroupComments(groupId, detail.id, params)}
+                            createComment={(commentBody) => createGroupComment(groupId, detail.id, { body: commentBody })}
+                            deleteComment={(commentId) => deleteGroupComment(groupId, detail.id, commentId)}
+                            readOnly={archived}
+                            readOnlyHint="This group is archived, so its conversations are read-only."
+                            currentUserId={currentUserId}
+                            focused={focusedExpenseId === detail.id}
+                            emptyDescription={
+                              archived
+                                ? "This archived expense has no comments."
+                                : "Ask a question or add context for the group."
+                            }
+                          />
 
                           {canModify(detail) && (
                             <div className="expense-row__actions">

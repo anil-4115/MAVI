@@ -223,7 +223,7 @@ const expectError = async (
 
 /* ------------------- 6. catalogues + schema index definitions -------------- */
 {
-  eq(NOTIFICATION_TYPES.length, 12, "catalogue: exactly 12 notification types");
+  eq(NOTIFICATION_TYPES.length, 13, "catalogue: exactly 13 notification types");
   check((NOTIFICATION_TYPES as readonly string[]).includes("budget_alert"), "catalogue: budget_alert registered");
   eq(PERSONAL_NOTIFICATION_GROUP.length, 24, "sentinel: 24-char ObjectId string");
   eq(SPENDING_CATEGORIES.length, 6, "catalogue: 6 spending categories");

@@ -188,6 +188,60 @@ export async function authorizePersonalAttachment(ownerId: string, expenseId: st
   return findPersonalExpenseOrThrow(ownerId, expenseId);
 }
 
+/* --------------------------- composed expense access ------------------------ */
+
+/** A resolved group expense plus the group it belongs to. */
+export interface GroupExpenseAccess {
+  group: GroupDocument;
+  expense: ExpenseDocument;
+}
+
+/**
+ * Read access to a group expense for features that hang off an expense
+ * (e.g. comments). Identical to the attachment read gate: the actor must be an
+ * active member and non-members get a uniform 404 so group existence is not
+ * leaked. Archived groups stay readable.
+ */
+export async function resolveGroupExpenseForRead(
+  groupId: string,
+  expenseId: string,
+  actorId: string,
+): Promise<GroupExpenseAccess> {
+  const group = await findGroupOrThrow(groupId);
+  assertActorActive(group, actorId);
+  const expense = await findGroupExpenseOrThrow(groupId, expenseId);
+  return { group, expense };
+}
+
+/**
+ * Write access to a group expense: read access plus the group must not be
+ * archived (`ensureWritable` runs first, mirroring the budget/expense create
+ * order, so archived groups answer 409 before membership is considered).
+ * Note: unlike expense/attachment writes this is NOT restricted to the
+ * creator or owner — any active member may comment.
+ */
+export async function resolveGroupExpenseForWrite(
+  groupId: string,
+  expenseId: string,
+  actorId: string,
+): Promise<GroupExpenseAccess> {
+  const group = await findGroupOrThrow(groupId);
+  ensureWritable(group);
+  assertActorActive(group, actorId);
+  const expense = await findGroupExpenseOrThrow(groupId, expenseId);
+  return { group, expense };
+}
+
+/** Personal expenses are owner-only for every access mode. */
+export async function resolvePersonalExpense(ownerId: string, expenseId: string): Promise<ExpenseDocument> {
+  return findPersonalExpenseOrThrow(ownerId, expenseId);
+}
+
+/** The active group owner's id, or null when the group has no active owner. */
+export function activeGroupOwnerId(group: GroupDocument): string | null {
+  return getOwnerId(group);
+}
+
 /** Delete a stored GridFS file best-effort; never blocks the primary mutation. */
 const deleteStoredFile = async (fileId: string): Promise<void> => {
   try {

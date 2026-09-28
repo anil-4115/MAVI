@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 
-type BannerTone = "success" | "error";
+type BannerTone = "success" | "error" | "warning";
 
 interface BannerProps {
   tone: BannerTone;
