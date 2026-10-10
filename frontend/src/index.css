@@ -27,6 +27,14 @@
   --warning-bg: rgba(251, 191, 36, 0.12);
   --warning-border: rgba(251, 191, 36, 0.34);
 
+  /* Category chart palette (≥3:1 non-text contrast on dark surfaces) */
+  --cat-food: #7c3aed;
+  --cat-travel: #0ea5e9;
+  --cat-shopping: #ec4899;
+  --cat-bills: #f59e0b;
+  --cat-entertainment: #10b981;
+  --cat-others: #94a3b8;
+
   /* Surfaces & neutrals (dark) */
   --bg: #0b0a13;
   --bg-solid: #0e0d18;
@@ -152,6 +160,14 @@
   --warning-bg: rgba(181, 71, 8, 0.09);
   --warning-border: rgba(181, 71, 8, 0.3);
 
+  /* Category chart palette (≥3:1 non-text contrast on white surfaces) */
+  --cat-food: #7c3aed;
+  --cat-travel: #0369a1;
+  --cat-shopping: #db2777;
+  --cat-bills: #b45309;
+  --cat-entertainment: #047857;
+  --cat-others: #64748b;
+
   --bg: #f6f5fa;
   --bg-solid: #f6f5fa;
   --surface: #ffffff;
@@ -198,6 +214,14 @@
   --warning: #b54708;
   --warning-bg: rgba(181, 71, 8, 0.09);
   --warning-border: rgba(181, 71, 8, 0.3);
+
+  /* Category chart palette (≥3:1 non-text contrast on white surfaces) */
+  --cat-food: #7c3aed;
+  --cat-travel: #0369a1;
+  --cat-shopping: #db2777;
+  --cat-bills: #b45309;
+  --cat-entertainment: #047857;
+  --cat-others: #64748b;
 
   --bg: #f3f6fc;
   --bg-solid: #ffffff;

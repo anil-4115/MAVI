@@ -1,6 +1,6 @@
 import { formatMoney } from "../../../lib/money";
-import type { CategorySpend } from "../api/analyticsApi";
-import { CATEGORY_COLORS, type SpendingCategory } from "../api/analyticsApi";
+import { CATEGORY_COLOR_VARS, type CategorySpend } from "../api/analyticsApi";
+import { buildDonutSegments, DONUT_RADIUS, DONUT_VIEW } from "../chartMath";
 
 interface CategoryDonutChartProps {
   categories: CategorySpend[];
@@ -8,41 +8,19 @@ interface CategoryDonutChartProps {
   currency?: string;
 }
 
-const RADIUS = 72;
-const VIEW = 180;
-const CIRCUMFERENCE = 2 * Math.PI * RADIUS;
-
 /** Donut chart with a center total and a color-matched SVG legend. */
 export function CategoryDonutChart({ categories, totalMinor, currency = "INR" }: CategoryDonutChartProps) {
   const visible = categories.filter((c) => c.amountMinor > 0);
   const total = Math.max(totalMinor, 1);
-
-  /* Pre-compute each arc segment (dash + offset) without mutating shared state. */
-  const segments = visible.reduce<
-    { category: SpendingCategory; amountMinor: number; dash: number; rest: number; offset: number; cumulative: number }[]
-  >((acc, entry) => {
-    const fraction = entry.amountMinor / total;
-    const rawDash = fraction * CIRCUMFERENCE;
-    const previous = acc[acc.length - 1];
-    const startFraction = previous ? previous.cumulative : 0;
-    acc.push({
-      category: entry.category,
-      amountMinor: entry.amountMinor,
-      dash: Math.max(rawDash - 3, 0.4),
-      rest: CIRCUMFERENCE - rawDash + 3,
-      offset: -startFraction * CIRCUMFERENCE,
-      cumulative: startFraction + fraction,
-    });
-    return acc;
-  }, []);
+  const segments = buildDonutSegments(visible, totalMinor);
 
   return (
-    <div className="donut" role="img" aria-label={`Category breakdown: total ${formatMoney(totalMinor, currency)}`}>
-      <svg viewBox={`0 0 ${VIEW} ${VIEW}`} width="100%" style={{ maxWidth: 210 }}>
+    <div className="donut">
+      <svg viewBox={`0 0 ${DONUT_VIEW} ${DONUT_VIEW}`} width="100%" aria-hidden="true" style={{ maxWidth: 210 }}>
         <circle
-          cx={VIEW / 2}
-          cy={VIEW / 2}
-          r={RADIUS}
+          cx={DONUT_VIEW / 2}
+          cy={DONUT_VIEW / 2}
+          r={DONUT_RADIUS}
           fill="none"
           stroke="currentColor"
           strokeOpacity={0.08}
@@ -51,15 +29,15 @@ export function CategoryDonutChart({ categories, totalMinor, currency = "INR" }:
         {segments.map((segment) => (
           <circle
             key={segment.category}
-            cx={VIEW / 2}
-            cy={VIEW / 2}
-            r={RADIUS}
+            cx={DONUT_VIEW / 2}
+            cy={DONUT_VIEW / 2}
+            r={DONUT_RADIUS}
             fill="none"
-            stroke={CATEGORY_COLORS[segment.category]}
+            style={{ stroke: CATEGORY_COLOR_VARS[segment.category] }}
             strokeWidth={22}
             strokeDasharray={`${segment.dash} ${segment.rest}`}
             strokeDashoffset={segment.offset}
-            strokeLinecap="round"
+            strokeLinecap="butt"
           >
             <title>{`${segment.category}: ${formatMoney(segment.amountMinor, currency)}`}</title>
           </circle>
@@ -70,7 +48,7 @@ export function CategoryDonutChart({ categories, totalMinor, currency = "INR" }:
         <span className="donut__caption">spent</span>
       </div>
 
-      <ul className="donut__legend">
+      <ul className="donut__legend" aria-label="Category breakdown">
         {visible.map((entry) => {
           const percent = Math.round((entry.amountMinor / total) * 100);
           return (
@@ -78,7 +56,7 @@ export function CategoryDonutChart({ categories, totalMinor, currency = "INR" }:
               <span
                 className="donut__swatch"
                 aria-hidden="true"
-                style={{ backgroundColor: CATEGORY_COLORS[entry.category] }}
+                style={{ backgroundColor: CATEGORY_COLOR_VARS[entry.category] }}
               />
               <span className="donut__legend-label">{entry.category}</span>
               <span className="donut__legend-value">

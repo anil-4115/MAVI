@@ -10,6 +10,7 @@ import {
   shiftMonth,
   type SpendingAnalytics as AnalyticsData,
 } from "../api/analyticsApi";
+import { buildMonthOptions, MONTH_OPTION_COUNT } from "../chartMath";
 import { CategoryDonutChart } from "./CategoryDonutChart";
 import { SpendingBarChart } from "./SpendingBarChart";
 import "../analytics.css";
@@ -23,10 +24,6 @@ interface SpendingAnalyticsCardProps {
   onRetry: () => void;
 }
 
-function buildMonthOptions(referenceKey: string): string[] {
-  return Array.from({ length: 12 }, (_, index) => shiftMonth(referenceKey, 11 - index));
-}
-
 export function SpendingAnalyticsCard({
   monthKey,
   onMonthChange,
@@ -35,9 +32,12 @@ export function SpendingAnalyticsCard({
   loading,
   onRetry,
 }: SpendingAnalyticsCardProps) {
-  const options = buildMonthOptions(monthKey);
-  const isCurrentMonth = monthKey === currentMonthKey();
+  const currentMonth = currentMonthKey();
+  const options = buildMonthOptions(currentMonth);
+  const isCurrentMonth = monthKey === currentMonth;
   const canGoForward = !isCurrentMonth;
+  const earliestMonth = shiftMonth(currentMonth, -(MONTH_OPTION_COUNT - 1));
+  const canGoBack = monthKey > earliestMonth;
 
   return (
     <section className="card analytics-chart-card" aria-label="Your spending analytics">
@@ -51,6 +51,7 @@ export function SpendingAnalyticsCard({
             type="button"
             className="icon-btn month-switcher__arrow"
             aria-label="Previous month"
+            disabled={!canGoBack}
             onClick={() => onMonthChange(shiftMonth(monthKey, -1))}
           >
             <Icon name="chevron-left" size={16} />

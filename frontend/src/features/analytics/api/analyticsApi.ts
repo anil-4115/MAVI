@@ -48,13 +48,17 @@ export const getSpendingAnalytics = async (month?: string): Promise<SpendingAnal
   return response.data.data;
 };
 
-export const CATEGORY_COLORS: Record<SpendingCategory, string> = {
-  "Food & Drinks": "#7c3aed",
-  Travel: "#0ea5e9",
-  Shopping: "#ec4899",
-  Bills: "#f59e0b",
-  Entertainment: "#10b981",
-  Others: "#94a3b8",
+/**
+ * Category chart colors resolve to theme tokens (defined per theme in
+ * index.css) so arcs and swatches stay legible on Light, Dark and Blue surfaces.
+ */
+export const CATEGORY_COLOR_VARS: Record<SpendingCategory, string> = {
+  "Food & Drinks": "var(--cat-food)",
+  Travel: "var(--cat-travel)",
+  Shopping: "var(--cat-shopping)",
+  Bills: "var(--cat-bills)",
+  Entertainment: "var(--cat-entertainment)",
+  Others: "var(--cat-others)",
 };
 
 export const MONTH_LABELS: string[] = [
@@ -90,8 +94,4 @@ export function currentMonthKey(): string {
   return `${year}-${month}`;
 }
 
-export function shiftMonth(monthKey: string, offset: number): string {
-  const [year, month] = monthKey.split("-").map(Number);
-  const shifted = new Date(Date.UTC(year, (month ?? 1) - 1 + offset, 1));
-  return `${shifted.getUTCFullYear()}-${String(shifted.getUTCMonth() + 1).padStart(2, "0")}`;
-}
+export { shiftMonthKey as shiftMonth } from "../chartMath";
