@@ -14,7 +14,9 @@
 
 .balances-groups {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+  /* The min() guard matters below ~276px of container: without it the 260px
+     track overflows a 320px phone viewport. Matches `.card-grid` / `.summary-grid`. */
+  grid-template-columns: repeat(auto-fit, minmax(min(260px, 100%), 1fr));
   gap: 16px;
   align-items: start;
 }

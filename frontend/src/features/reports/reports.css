@@ -32,6 +32,15 @@
   align-items: end;
 }
 
+.reports-filters__row > * {
+  min-width: 0;
+}
+
+.reports-filters__dates input {
+  min-width: 0;
+  width: 100%;
+}
+
 .reports-filters__label {
   font-size: var(--fs-sm);
   font-weight: 600;
@@ -202,7 +211,7 @@
 /* Responsive */
 @media (max-width: 760px) {
   .reports-filters__row {
-    grid-template-columns: 1fr 1fr;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
   }
 
   .reports-filters__scope,
@@ -222,7 +231,7 @@
 
 @media (max-width: 420px) {
   .reports-filters__row {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
   }
 
   .reports-transaction {

@@ -173,7 +173,7 @@
   padding: 2px 8px;
   border: 1px solid var(--accent-border);
   border-radius: 999px;
-  font-size: 11px;
+  font-size: var(--fs-xs);
   font-weight: 600;
   letter-spacing: 0.03em;
   color: var(--accent);
@@ -182,11 +182,6 @@
 }
 
 @media (max-width: 560px) {
-  .notification__actions {
-    width: 100%;
-    justify-content: flex-start;
-  }
-
   .type-filter__trigger {
     width: 100%;
     justify-content: space-between;
@@ -200,5 +195,37 @@
     right: auto;
     left: 0;
     min-width: 220px;
+  }
+
+  /* Phase 8 mobile: on narrow screens stack the notification so the message
+     column wraps instead of collapsing and the action buttons get a
+     full-width line of their own. */
+  .notification {
+    flex-wrap: wrap;
+    align-items: flex-start;
+    gap: var(--sp-2);
+  }
+
+  .notification__info {
+    flex: 1 1 0;
+    overflow-wrap: break-word;
+  }
+
+  .notification__actions {
+    flex: 1 0 100%;
+    width: auto;
+    justify-content: flex-start;
+    gap: 8px;
+    margin-top: var(--sp-1);
+  }
+
+  .notification__actions .btn {
+    flex: 1 1 auto;
+  }
+}
+
+@media (pointer: coarse) {
+  .type-filter__trigger {
+    min-height: 44px;
   }
 }

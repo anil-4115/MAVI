@@ -249,6 +249,7 @@
 
 .expense-row__actions {
   display: flex;
+  flex-wrap: wrap;
   gap: 10px;
   margin-top: 16px;
 }
@@ -554,5 +555,38 @@
 
   .expense-comment__delete {
     margin-left: auto;
+  }
+}
+
+/* Phase 8 mobile: a group expense row can hold a 60-character title, a
+   24-character member name, the amount and two badges. Laid out on one line
+   that needs more width than a 320px screen has, so the row stacks instead:
+   title/date, then the amount, then the badges, then the actions. */
+@media (max-width: 560px) {
+  .expense-row__toggle {
+    flex-direction: column;
+    align-items: stretch;
+    gap: var(--sp-2);
+  }
+
+  .expense-row__amount {
+    justify-content: flex-start;
+    align-items: flex-start;
+    text-align: left;
+  }
+
+  .expense-row__amount .row__value {
+    font-size: var(--fs-lg);
+    font-weight: 700;
+    color: var(--text-h);
+  }
+
+  /* Keep every action reachable; they share the row instead of scrolling. */
+  .expense-row__actions {
+    gap: 8px;
+  }
+
+  .expense-row__actions > .btn {
+    flex: 1 1 132px;
   }
 }

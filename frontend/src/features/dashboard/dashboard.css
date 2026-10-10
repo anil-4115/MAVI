@@ -431,6 +431,18 @@
   .dash-grid {
     grid-template-columns: 1fr;
   }
+
+  .dash-rail {
+    min-width: 0;
+  }
+
+  .dash-rail > * {
+    min-width: 0;
+  }
+
+  .action-item {
+    flex-wrap: wrap;
+  }
 }
 
 @media (max-width: 520px) {

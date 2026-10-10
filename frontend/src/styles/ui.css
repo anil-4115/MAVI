@@ -93,8 +93,13 @@ section.card .empty-state {
   display: flex;
   align-items: center;
   justify-content: space-between;
+  flex-wrap: wrap;
   gap: var(--sp-3);
   margin-bottom: var(--sp-4);
+}
+
+.card__header > :first-child {
+  min-width: 0;
 }
 
 .section {
@@ -105,8 +110,13 @@ section.card .empty-state {
   display: flex;
   align-items: center;
   justify-content: space-between;
+  flex-wrap: wrap;
   gap: var(--sp-3);
   margin-bottom: var(--sp-3);
+}
+
+.section__head > :first-child {
+  min-width: 0;
 }
 
 .section__title {
@@ -207,7 +217,7 @@ section.card .empty-state {
 }
 
 .btn--sm {
-  min-height: 32px;
+  min-height: 40px;
   padding: 6px 12px;
   font-size: var(--fs-sm);
   border-radius: var(--radius-sm);
@@ -658,12 +668,29 @@ section.card .empty-state {
   display: flex;
   align-items: center;
   justify-content: space-between;
+  flex-wrap: wrap;
   gap: var(--sp-3);
+  row-gap: var(--sp-2);
   padding: var(--sp-3) var(--sp-4);
+  min-width: 0;
 }
 
 .row + .row {
   border-top: 1px solid var(--border);
+}
+
+/* Flexible side of a row. Without min-width:0 a long unbroken title cannot
+   shrink below its min-content width and pushes the meta cluster out of the
+   row, which `.rows { overflow: hidden }` then clips. Applied to every direct
+   child so a feature does not have to remember it: icons and avatars opt out
+   with their own `flex-shrink: 0`, and `.row__meta` wraps internally. */
+.row > * {
+  min-width: 0;
+}
+
+.row__body {
+  flex: 1;
+  min-width: 0;
 }
 
 .row__primary {
@@ -671,6 +698,7 @@ section.card .empty-state {
   color: var(--text-h);
   font-weight: 600;
   margin: 0;
+  overflow-wrap: break-word;
 }
 
 .row__secondary {
@@ -678,6 +706,7 @@ section.card .empty-state {
   color: var(--muted);
   margin-top: 2px;
   line-height: 1.4;
+  overflow-wrap: break-word;
 }
 
 .row__meta {
@@ -685,10 +714,24 @@ section.card .empty-state {
   color: var(--muted);
   text-align: right;
   margin: 0;
-  white-space: nowrap;
   display: flex;
   align-items: center;
-  gap: var(--sp-3);
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  column-gap: var(--sp-3);
+  min-width: 0;
+}
+
+/* Monetary values must never wrap or truncate, so nowrap lives on the value
+   itself instead of on the whole meta container. Badge clusters and action
+   groups that share `.row__meta` are now free to wrap. */
+.money,
+.row__value,
+.row__meta.money--negative,
+.row__meta.money--positive,
+.row__meta.money--muted {
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
 }
 
 .row--link {
@@ -1102,9 +1145,15 @@ section.card .empty-state {
   box-shadow: 0 0 0 3px var(--accent-soft);
 }
 
-/* Touch-target nicety for small buttons on mobile */
-@media (max-width: 560px) {
+/* Touch-target nicety for small buttons. `.btn--sm` is 40px everywhere; touch
+   devices get the full 44px so row actions stay comfortable inside a stacked
+   mobile row without forcing toolbars to overflow. */
+@media (pointer: coarse) {
   .btn--sm {
-    min-height: 38px;
+    min-height: 44px;
+  }
+
+  .segmented__option {
+    min-height: 44px;
   }
 }

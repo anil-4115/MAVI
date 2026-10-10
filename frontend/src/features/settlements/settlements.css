@@ -41,8 +41,10 @@
   flex-shrink: 0;
 }
 
+/* The amount is nowrap on its own value, so the aside can shrink instead of
+   forcing `min-width: max-content` on the whole meta block. */
 .settlement-row .row__meta {
-  min-width: max-content;
+  min-width: 0;
 }
 
 .settlements-note {

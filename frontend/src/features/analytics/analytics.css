@@ -294,11 +294,13 @@
 
   .month-switcher {
     width: 100%;
+    min-width: 0;
   }
 
   .month-switcher .month-select {
     flex: 1;
     max-width: none;
+    min-width: 0;
   }
 
   .month-current {

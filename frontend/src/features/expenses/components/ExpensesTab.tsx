@@ -363,14 +363,14 @@ export function ExpensesTab({
               return (
                 <li key={expense.id} className="expense-row">
                   <button className="row row--link expense-row__toggle" type="button" onClick={() => void handleDetailToggle(expense.id)} aria-expanded={expanded}>
-                    <div>
+                    <div className="row__body">
                       <p className="row__primary">{expense.title}</p>
                       <p className="row__secondary">
                         {memberName(expense.payerId)} paid · {formatDate(expense.expenseDate)}
                       </p>
                     </div>
                     <p className="row__meta expense-row__amount">
-                      {formatMoney(expense.amountMinor, expense.currency)}
+                      <span className="row__value">{formatMoney(expense.amountMinor, expense.currency)}</span>
                       <span className="badge badge--muted">{SPLIT_LABELS[expense.splitMethod] ?? expense.splitMethod}</span>
                       {expense.attachment && <span className="badge badge--accent">Receipt</span>}
                     </p>
@@ -402,9 +402,9 @@ export function ExpensesTab({
                             <ul className="rows expense-shares__list">
                               {shares.map((share) => (
                                 <li key={share.userId} className="row">
-                                  <p className="row__primary">{memberName(share.userId)}</p>
+                                  <p className="row__body row__primary">{memberName(share.userId)}</p>
                                   <p className={`row__meta ${share.amountMinor < 0 ? "money--negative" : ""}`}>
-                                    {formatMoney(share.amountMinor, detail.currency)}
+                                    <span className="row__value">{formatMoney(share.amountMinor, detail.currency)}</span>
                                   </p>
                                 </li>
                               ))}

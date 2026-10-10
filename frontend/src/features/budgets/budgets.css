@@ -220,3 +220,12 @@
     align-items: flex-start;
   }
 }
+
+/* Phase 8 mobile: the fixed 168px month chip is wider than a 320px viewport
+   once the arrows and the scope field share the toolbar, so let it size to
+   its own label below the mobile breakpoint. Desktop keeps the 168px chip. */
+@media (max-width: 560px) {
+  .budget-month__label {
+    min-width: 0;
+  }
+}

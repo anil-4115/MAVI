@@ -63,6 +63,19 @@
   --header-h: 64px;
   --bottom-nav-h: 60px;
 
+  /* Phase 8 responsive scale.
+     Media queries cannot read custom properties, so the three canonical
+     values live here for documentation and for container-query math while
+     the `@media` rules still spell out the same literals:
+       --bp-sm  560px  rows/toolbars stack, single-column forms
+       --bp-md  720px  card headers and dense rows wrap
+       --bp-lg  899px  mobile shell boundary (drawer + bottom nav)
+     Legacy 400/420/480/520/640/760/900/1024/1180/1240 breakpoints are kept
+     as-is; each must be proven equivalent before being folded into these. */
+  --bp-sm: 560px;
+  --bp-md: 720px;
+  --bp-lg: 899px;
+
   /* Radius */
   --radius-sm: 8px;
   --radius-md: 12px;

@@ -10,13 +10,17 @@
 .personal-row__meta {
   display: flex;
   align-items: center;
+  flex-wrap: wrap;
+  justify-content: flex-end;
   gap: 10px;
+  min-width: 0;
 }
 
 .personal-row__amount {
   font-weight: 700;
   color: var(--text-h);
   font-variant-numeric: tabular-nums;
+  white-space: nowrap;
 }
 
 .personal-row__actions {
@@ -65,5 +69,32 @@
 @media (max-width: 640px) {
   .personal-form__row {
     grid-template-columns: 1fr;
+  }
+}
+
+/* Phase 8 mobile: the amount and the three row actions need their own lines
+   below the title, otherwise a 320px screen has to clip one of them. */
+@media (max-width: 560px) {
+  .personal-expense {
+    align-items: flex-start;
+  }
+
+  .personal-row__meta {
+    flex: 1 0 100%;
+    justify-content: flex-start;
+    align-items: flex-start;
+  }
+
+  .personal-row__amount {
+    font-size: var(--fs-lg);
+  }
+
+  .personal-row__actions {
+    flex: 1 0 100%;
+    justify-content: flex-start;
+  }
+
+  .personal-row__actions > .btn {
+    flex: 1 1 96px;
   }
 }
