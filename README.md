@@ -1,6 +1,47 @@
-# MAVI
+<div align="center">
 
-Split group expenses and track who owes whom. MAVI is a MERN (MongoDB, Express, React, Node.js) application written in TypeScript as a modular monolith: a React single-page app backed by a REST API, with all money handled in integer minor units (₹, default currency INR).
+<h1>M A V I</h1>
+<p><strong>Shared expenses, clear balances.</strong></p>
+<p>Split a bill, see who owes whom, and record when everyone is settled.</p>
+
+![React 19](https://img.shields.io/badge/React_19-161923?style=flat-square&logo=react&logoColor=E8C47C)
+![TypeScript](https://img.shields.io/badge/TypeScript-161923?style=flat-square&logo=typescript&logoColor=E8C47C)
+![Express 5](https://img.shields.io/badge/Express_5-161923?style=flat-square&logo=express&logoColor=E8C47C)
+![MongoDB](https://img.shields.io/badge/MongoDB-161923?style=flat-square&logo=mongodb&logoColor=E8C47C)
+
+[Dashboard walkthrough](#dashboard-walkthrough) · [Features](#features) · [Run locally](#local-development) · [API](#backend-api-high-level)
+
+</div>
+
+---
+
+## MAVI at a glance
+
+| Split together | See the balance | Settle up |
+| :--- | :--- | :--- |
+| Create a group and use one of six split methods, from equal shares to individual line items. | See what you owe, what others owe you, recent activity and settlement suggestions. | Log payments and keep a shared record. MAVI records settlements; it does not transfer money. |
+
+| Plan ahead | Keep personal spending separate | Stay up to date |
+| :--- | :--- | :--- |
+| Set monthly category budgets and schedule recurring expenses or reminders. | Log private expenses without adding them to group balances. | Follow invitations, expense comments and settlement updates through in-app notifications. |
+
+## Dashboard walkthrough
+
+**Example:** You pay ₹2,400 for dinner and split it equally with two friends. Each share is ₹800.
+
+| Dashboard metric | Before either friend pays | After both settlements are recorded |
+| :--- | ---: | ---: |
+| You are owed | ₹1,600 | ₹0 |
+| You owe | ₹0 | ₹0 |
+| Net group balance for you | +₹1,600 | ₹0 |
+
+1. Create a group and add the ₹2,400 expense.
+2. Choose **Equal** and include all three participants.
+3. Open the dashboard to see the outstanding amount. Record an ₹800 settlement from each friend as they pay.
+
+*Illustrative amounts for one group, not live account data.*
+
+> **Under the hood:** MAVI stores money in integer minor units (paise for INR) and calculates balances from recorded expenses and settlements.
 
 ## Features
 
@@ -32,6 +73,17 @@ Split group expenses and track who owes whom. MAVI is a MERN (MongoDB, Express, 
 - **Auth** — JSON Web Tokens (`jsonwebtoken`) + password hashing (`bcryptjs`).
 - **Architecture** — modular monolith: controller → service → model, self-contained modules, no circular dependencies.
 
+## How a group expense reaches the dashboard
+
+```mermaid
+flowchart LR
+    A["React expense form"] --> B["Express API"]
+    B --> C["Split the amount in paise"]
+    C --> D[("MongoDB expense")]
+    D --> E["Derive balances from expenses and settlements"]
+    E --> F["React dashboard"]
+```
+
 ## Repository layout
 
 ```
@@ -58,7 +110,7 @@ Split group expenses and track who owes whom. MAVI is a MERN (MongoDB, Express, 
 
 ## Backend API (high level)
 
-All endpoints live under `/api` and are JWT-protected except `/api/auth/register` and `/api/auth/login`:
+Endpoints live under `/api`. Account-specific routes require authentication. The public health probe is mounted before the API rate limiter.
 
 - `POST /api/auth/register`, `POST /api/auth/login`, `GET /api/auth/me`
 - `GET/PATCH /api/users/me`
@@ -71,6 +123,7 @@ All endpoints live under `/api` and are JWT-protected except `/api/auth/register
 - `POST/GET /api/groups/:groupId/settlements`, `DELETE /api/settlements/:settlementId`
 - `GET /api/notifications` (+ filters/pagination), `GET /api/notifications/unread-count`, `PATCH /api/notifications/:notificationId/read`, `PATCH /api/notifications/read-all`
 - `GET /api/dashboard`
+- `GET /api/analytics/spending`, `GET /api/reports/summary` — authenticated spending analytics and report summary
 - `POST/GET /api/budgets/personal`, `GET /api/budgets/personal/summary`, `PATCH/DELETE /api/budgets/personal/:budgetId`, `POST /api/budgets/personal/:budgetId/pause|resume`
 - `POST/GET /api/groups/:groupId/budgets`, `GET /api/groups/:groupId/budgets/summary`, `PATCH/DELETE /api/groups/:groupId/budgets/:budgetId`, `POST /api/groups/:groupId/budgets/:budgetId/pause|resume`
 - `GET /api/health` — liveness/readiness probe
@@ -92,7 +145,7 @@ Requirements: Node.js ≥ 20 (npm).
    npm install
    npm run dev                 # Vite → http://localhost:5173
    ```
-3. Open http://localhost:5173. The frontend calls the backend at `http://localhost:5000/api` by default.
+3. Open http://localhost:5173. The frontend calls the backend at `http://localhost:5000/api` by default. If the UI loads but requests fail, check `http://localhost:5000/api/health` first, then verify the API URL and server configuration.
 
 ## Environment variables
 
@@ -129,18 +182,20 @@ npm ci
 VITE_API_URL=https://your-backend-host.example/api npm run build   # tsc -b && vite build → dist/
 ```
 
-Deployment architecture: **Vercel** serves the static frontend `dist/` (SPA history fallback via `frontend/vercel.json`), **Railway** runs the Node/Express backend with `npm ci && npm run build && npm start`, and the existing **MongoDB Atlas** cluster is reused. The production build itself has been built and verified locally (see Testing); the public deployment is the remaining step.
+Deployment architecture: **Vercel** serves the static frontend `dist/` (SPA history fallback via `frontend/vercel.json`), **Railway** runs the Node/Express backend with `npm ci && npm run build && npm start`, and the existing **MongoDB Atlas** cluster is reused. The project’s build verification is recorded below. A successful frontend build does not verify that the deployed backend or Atlas connection is reachable.
 
 ## Testing / verification completed
 
+The results below are from the project’s recorded test runs, not new tests run for this README edit.
+
 - **E2E (T.1)** — live HTTP suite: **176/176 PASS** (auth, groups, all split methods, balances, settlements, notifications, personal expenses, dashboard, data-integrity invariants).
-- **Security / edge cases (T.2)** — live HTTP suite: **470/470 PASS**, no genuine vulnerabilities found.
+- **Security / edge cases (T.2)** — live HTTP suite: **470/470 PASS** in that suite.
 - **UI polish (T.3)** — audit-driven polish; frontend build and lint clean (0 errors).
 - **Production build (T.4)** — frontend + backend production builds pass; backend started from its compiled output with `NODE_ENV=production`; `/api/health` → HTTP 200 (database connected); production error responses sanitized; secret/bundle audit passed; live browser sweep of all major routes passed with 0 console errors.
 - **Regression** — backend self-tests green (splitting 65, balances 89, settlements 50, notifications 36) and smoke suites green (settlements 48/48, notifications 51/51).
 - **Expense comments (H.13)** — `scripts/comments-selftest.ts` **109/109** and `scripts/comments-smoke.ts` **88/88** (live HTTP), with `group-lifecycle` **117/117**, `budget-selftest` **199/199** and `notifications-selftest` **49/49** re-verified. All 30 backend test scripts are green.
 
-See `docs/MAVI_BUILD_ROADMAP.md` for the full build history and status.
+See the [MAVI build roadmap](docs/MAVI_BUILD_ROADMAP.md) for the full build history and status.
 
 ## Security notes
 
