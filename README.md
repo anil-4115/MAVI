@@ -58,7 +58,7 @@ Split group expenses and track who owes whom. MAVI is a MERN (MongoDB, Express, 
 
 ## Backend API (high level)
 
-All endpoints live under `/api` and are JWT-protected except `/api/auth/register` and `/api/auth/login`:
+Endpoints live under `/api`. Account-specific routes require authentication. The public health probe is mounted before the API rate limiter.
 
 - `POST /api/auth/register`, `POST /api/auth/login`, `GET /api/auth/me`
 - `GET/PATCH /api/users/me`
@@ -71,6 +71,7 @@ All endpoints live under `/api` and are JWT-protected except `/api/auth/register
 - `POST/GET /api/groups/:groupId/settlements`, `DELETE /api/settlements/:settlementId`
 - `GET /api/notifications` (+ filters/pagination), `GET /api/notifications/unread-count`, `PATCH /api/notifications/:notificationId/read`, `PATCH /api/notifications/read-all`
 - `GET /api/dashboard`
+- `GET /api/analytics/spending`, `GET /api/reports/summary` — authenticated spending analytics and report summary
 - `POST/GET /api/budgets/personal`, `GET /api/budgets/personal/summary`, `PATCH/DELETE /api/budgets/personal/:budgetId`, `POST /api/budgets/personal/:budgetId/pause|resume`
 - `POST/GET /api/groups/:groupId/budgets`, `GET /api/groups/:groupId/budgets/summary`, `PATCH/DELETE /api/groups/:groupId/budgets/:budgetId`, `POST /api/groups/:groupId/budgets/:budgetId/pause|resume`
 - `GET /api/health` — liveness/readiness probe
@@ -92,7 +93,7 @@ Requirements: Node.js ≥ 20 (npm).
    npm install
    npm run dev                 # Vite → http://localhost:5173
    ```
-3. Open http://localhost:5173. The frontend calls the backend at `http://localhost:5000/api` by default.
+3. Open http://localhost:5173. The frontend calls the backend at `http://localhost:5000/api` by default. If the UI loads but requests fail, check `http://localhost:5000/api/health` first, then verify the API URL and server configuration.
 
 ## Environment variables
 
